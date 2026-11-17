@@ -32,16 +32,30 @@ test("isolated migration preflight rejects another database name", () => {
   assert.throws(() => assertIsolatedDatabaseIdentity({ ...actual, database: "cornhill_local" }, expected), /preflight failed/);
 });
 
-test("isolated migration preflight accepts the private Docker service address", () => {
-  assert.equal(assertIsolatedPostgresServerIdentity({ ...actual, server_address: "172.18.0.2" }, expected), true);
+test("isolated migration preflight accepts a private Docker bridge IPv4 server address", () => {
+  assert.equal(assertIsolatedPostgresServerIdentity({ ...actual, server_address: "172.19.0.4" }, expected), true);
 });
 
-test("isolated migration preflight accepts a private IPv6 service address", () => {
-  assert.equal(assertIsolatedPostgresServerIdentity({ ...actual, server_address: "fd00::2" }, expected), true);
+test("isolated migration preflight accepts the full IPv4 loopback range", () => {
+  assert.equal(assertIsolatedPostgresServerIdentity({ ...actual, server_address: "127.0.0.2" }, expected), true);
 });
 
-test("isolated migration preflight rejects a public server address", () => {
-  assert.throws(() => assertIsolatedPostgresServerIdentity({ ...actual, server_address: "203.0.113.10" }, expected), /preflight failed/);
+test("isolated migration preflight accepts a private IPv6 server address", () => {
+  assert.equal(assertIsolatedPostgresServerIdentity({ ...actual, server_address: "fd12:3456:789a::4" }, expected), true);
+});
+
+test("isolated migration preflight accepts an expanded IPv6 loopback address", () => {
+  assert.equal(assertIsolatedPostgresServerIdentity({ ...actual, server_address: "0:0:0:0:0:0:0:1" }, expected), true);
+});
+
+test("isolated migration preflight accepts a private IPv4-mapped IPv6 address", () => {
+  assert.equal(assertIsolatedPostgresServerIdentity({ ...actual, server_address: "::ffff:172.18.0.2" }, expected), true);
+});
+
+test("isolated migration preflight rejects public and malformed server addresses", () => {
+  for (const server_address of ["8.8.8.8", "172.32.0.1", "203.0.113.10", "2001:4860:4860::8888", "not-an-ip"]) {
+    assert.throws(() => assertIsolatedPostgresServerIdentity({ ...actual, server_address }, expected), /preflight failed/);
+  }
 });
 
 test("isolated migration preflight rejects a different server port", () => {

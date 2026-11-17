@@ -80,32 +80,33 @@ function normalizeDataDirectory(value) {
   return process.platform === "win32" ? normalized.toLowerCase() : normalized;
 }
 
-function isPrivateIpv4Address(address) {
-  if (isIP(address) !== 4) return false;
-  const [first, second] = address.split(".").map(Number);
-  return first === 10
-    || first === 127
-    || (first === 172 && second >= 16 && second <= 31)
-    || (first === 192 && second === 168);
-}
+function isAllowedIsolatedPostgresServerAddress(value) {
+  if (typeof value !== "string" || value.length === 0) return false;
+  const address = value.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (address === "localhost" || address === "::1" || address === "0:0:0:0:0:0:0:1") return true;
 
-function isLoopbackOrPrivateServerAddress(value) {
-  if (typeof value !== "string") return false;
-  const address = value.trim().toLowerCase().split("%", 1)[0];
-  if (isIP(address) === 4) return isPrivateIpv4Address(address);
-  if (isIP(address) !== 6) return false;
-
-  return address === "::1"
-    || address === "0:0:0:0:0:0:0:1"
-    || /^f[cd]/.test(address)
-    || /^fe[89ab](?=:|$)/.test(address)
-    || (address.startsWith("::ffff:") && isPrivateIpv4Address(address.slice("::ffff:".length)));
+  const version = isIP(address);
+  if (version === 4) {
+    const octets = address.split(".").map(Number);
+    return octets[0] === 10 || octets[0] === 127 ||
+      (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
+      (octets[0] === 192 && octets[1] === 168);
+  }
+  if (version === 6) {
+    if (address.startsWith("::ffff:")) {
+      return isAllowedIsolatedPostgresServerAddress(address.slice(7));
+    }
+    return address.startsWith("fc") || address.startsWith("fd") ||
+      address.startsWith("fe8") || address.startsWith("fe9") ||
+      address.startsWith("fea") || address.startsWith("feb");
+  }
+  return false;
 }
 
 export function assertIsolatedPostgresServerIdentity(actual, expected) {
   if (!actual || !expected ||
       actual.database !== expected.database ||
-      !isLoopbackOrPrivateServerAddress(actual.server_address) ||
+      !isAllowedIsolatedPostgresServerAddress(actual.server_address) ||
       Number(actual.port) !== expected.serverPort ||
       String(actual.system_identifier) !== expected.systemIdentifier ||
       normalizeDataDirectory(actual.data_directory) !== normalizeDataDirectory(expected.dataDirectory)) {
@@ -113,7 +114,6 @@ export function assertIsolatedPostgresServerIdentity(actual, expected) {
   }
   return true;
 }
-
 export function assertIsolatedDatabaseIdentity(actual, expected) {
   assertIsolatedPostgresServerIdentity(actual, expected);
   if (Number(actual.user_object_count) !== 0) {
