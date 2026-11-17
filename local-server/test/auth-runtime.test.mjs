@@ -214,3 +214,17 @@ test("runtime fails closed and closes both pools when finance connects as the wr
   assert.equal(auth.calls.ended, 1);
   assert.equal(finance.calls.ended, 1);
 });
+
+test("runtime preserves the sanitized startup failure cause for local diagnostics", async () => {
+  const startupCause = Object.assign(new Error("driver detail"), { code: "ECONNREFUSED" });
+  await assert.rejects(createLocalAuthRuntime({
+    env: ENV,
+    poolFactory: async () => { throw startupCause; },
+    passwordHasherFactory: hasherFactory()
+  }), error => {
+    assert.equal(error.message, "Local authentication runtime could not start. Check private runtime configuration, database role grants and HTTPS origin.");
+    assert.equal(error.cause, startupCause);
+    assert.equal(error.cause.code, "ECONNREFUSED");
+    return true;
+  });
+});

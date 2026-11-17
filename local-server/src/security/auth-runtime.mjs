@@ -225,12 +225,15 @@ export async function createLocalAuthRuntime({
         if (errors.length) throw new Error("A local database pool could not close cleanly.");
       }
     });
-  } catch {
+  } catch (cause) {
     for (const activePool of [financePool, pool]) {
       if (activePool && typeof activePool.end === "function") {
         try { await activePool.end(); } catch { /* Preserve generic startup failure. */ }
       }
     }
-    throw new Error("Local authentication runtime could not start. Check private runtime configuration, database role grants and HTTPS origin.");
+    throw new Error(
+      "Local authentication runtime could not start. Check private runtime configuration, database role grants and HTTPS origin.",
+      { cause }
+    );
   }
 }
