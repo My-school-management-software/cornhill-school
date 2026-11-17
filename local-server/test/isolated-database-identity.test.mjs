@@ -32,8 +32,16 @@ test("isolated migration preflight rejects another database name", () => {
   assert.throws(() => assertIsolatedDatabaseIdentity({ ...actual, database: "cornhill_local" }, expected), /preflight failed/);
 });
 
-test("isolated migration preflight rejects a non-loopback server address", () => {
-  assert.throws(() => assertIsolatedPostgresServerIdentity({ ...actual, server_address: "192.168.1.20" }, expected), /preflight failed/);
+test("isolated migration preflight accepts the private Docker service address", () => {
+  assert.equal(assertIsolatedPostgresServerIdentity({ ...actual, server_address: "172.18.0.2" }, expected), true);
+});
+
+test("isolated migration preflight accepts a private IPv6 service address", () => {
+  assert.equal(assertIsolatedPostgresServerIdentity({ ...actual, server_address: "fd00::2" }, expected), true);
+});
+
+test("isolated migration preflight rejects a public server address", () => {
+  assert.throws(() => assertIsolatedPostgresServerIdentity({ ...actual, server_address: "203.0.113.10" }, expected), /preflight failed/);
 });
 
 test("isolated migration preflight rejects a different server port", () => {

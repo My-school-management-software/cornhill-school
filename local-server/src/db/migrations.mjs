@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isIP } from "node:net";
 
 export const MIGRATION_LOCK_ID = "70211420261113";
 
@@ -79,10 +80,32 @@ function normalizeDataDirectory(value) {
   return process.platform === "win32" ? normalized.toLowerCase() : normalized;
 }
 
+function isPrivateIpv4Address(address) {
+  if (isIP(address) !== 4) return false;
+  const [first, second] = address.split(".").map(Number);
+  return first === 10
+    || first === 127
+    || (first === 172 && second >= 16 && second <= 31)
+    || (first === 192 && second === 168);
+}
+
+function isLoopbackOrPrivateServerAddress(value) {
+  if (typeof value !== "string") return false;
+  const address = value.trim().toLowerCase().split("%", 1)[0];
+  if (isIP(address) === 4) return isPrivateIpv4Address(address);
+  if (isIP(address) !== 6) return false;
+
+  return address === "::1"
+    || address === "0:0:0:0:0:0:0:1"
+    || /^f[cd]/.test(address)
+    || /^fe[89ab](?=:|$)/.test(address)
+    || (address.startsWith("::ffff:") && isPrivateIpv4Address(address.slice("::ffff:".length)));
+}
+
 export function assertIsolatedPostgresServerIdentity(actual, expected) {
   if (!actual || !expected ||
       actual.database !== expected.database ||
-      actual.server_address !== "127.0.0.1" ||
+      !isLoopbackOrPrivateServerAddress(actual.server_address) ||
       Number(actual.port) !== expected.serverPort ||
       String(actual.system_identifier) !== expected.systemIdentifier ||
       normalizeDataDirectory(actual.data_directory) !== normalizeDataDirectory(expected.dataDirectory)) {
