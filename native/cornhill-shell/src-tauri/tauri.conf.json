@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "identifier": "ug.co.cornhill.school",
   "build": {
-    "frontendDist": "https://cornhill-school-swart.vercel.app/"
+    "frontendDist": "../connection"
   },
   "app": {
     "windows": [
