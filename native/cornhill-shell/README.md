@@ -1,18 +1,14 @@
-# CORNHILL Windows and Android app shells
+# CORNHILL Windows and Android client shell (V89 test source, NOT A RELEASE)
 
-This project packages the **same hosted CORNHILL application** as a Windows installer and Android APK. It does not fork the learner database, finance ledger, staff accounts or application UI.
+**V89 replaces the former fixed hosted Vercel entry point** with a bundled static first-run connection screen. The user manually supplies the school's own HTTPS gateway address. The same Windows/Android client may use independent Internet access; it does not require the main Windows computer's local Wi-Fi.
 
-## How updates work
+**Important:** The secure public gateway, provisioned DNS/TLS, enrolled devices, trusted client validation, real signed installers and cross-network acceptance **have not yet been completed**. This remains an unconnected preview until the original CORNHILL local server is securely exposed through an independently operated gateway. The native client **does not bundle the main Windows local PostgreSQL server**; that requires a separate verified main-PC installer and backup/restore acceptance. It must never be advertised as a finished school app.
 
-The native shell points to:
+The native client no longer hardcodes `https://cornhill-school-swart.vercel.app/`. Its bundled bootstrap page rejects Vercel/Supabase hosts, HTTP, localhost and URLs containing credentials. No credentials are saved by the launcher; only the chosen HTTPS gateway origin may be remembered on the device. Entering a syntactically valid URL **does not verify that the server is CORNHILL**. The real gateway must establish TLS, the school's endpoint identity, per-device enrollment, role isolation and safe revocation before any staff use.
 
-`https://cornhill-school-swart.vercel.app/`
+Every official payment and mark-change remains subject to the authorised main Windows API and its backend permission checks. There is no offline payment posting, no automatic financial reconciliation and no cloud-side write-back. When the main Windows computer is unavailable, any accepted cloud replica should remain clearly marked last-synced read-only until an independently tested failover procedure is approved.
 
-CORNHILL screens and web code continue to be served by the existing production site. Normal web releases therefore appear in the installed desktop/mobile app after the webview is refreshed/reopened; staff do not need a new installer for ordinary website changes.
-
-A new native installer/APK is needed only when the native shell itself changes (for example, native permissions, app identity, icon or platform integration). The native shell deliberately has no Tauri plugins, commands, file-system permissions or remote IPC capabilities.
-
-Private school records continue to require the existing Supabase sign-in and row-level security. Offline availability remains limited to the web app's existing public shell and safe local drafts; it does not make finance posting, approval, official marks publication or other server transactions available offline.
+V88 read-only evidence: 0 valid stamp masters; 0 release EXE/APK found by its inventory; 0/5 formal release blockers independently cleared. Nothing in V89 addresses these acceptance results by itself.
 
 ## Build requirements
 
