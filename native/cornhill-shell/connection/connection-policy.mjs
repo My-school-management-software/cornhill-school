@@ -5,7 +5,8 @@ export const PRODUCT_ID='CHS-SOFTWARE-001';
 export const MAIN_ORIGIN='https://localhost:4174';
 const own=(v,keys)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===[...keys].sort().join(',');
 const fail=()=>{throw new Error('Untrusted school connection policy')};
-const te=new TextEncoder(), td=new TextDecoder('utf-8',{fatal:true});
+const td=new TextDecoder('utf-8',{fatal:true});
+const verifiedPolicies=new WeakSet();
 function decode(s,max){
   if(typeof s!=='string'||s.length>max||!s.length||!/^[A-Za-z0-9_-]+$/.test(s)||s.length%4===1)fail();
   let raw;try{raw=atob(s.replace(/-/g,'+').replace(/_/g,'/'));}catch{fail();}
@@ -47,13 +48,15 @@ export async function verifyConnectionPolicy(envelope,{trustedPublicKey,minimumR
   if(p.staff!==null&&!approvedGateway(p.staff))fail();
   if(p.guardian!==null&&!approvedGateway(p.guardian))fail();
   if(p.staff!==null&&p.staff===p.guardian)fail();
-  return Object.freeze({...p});
+  const result=Object.freeze({...p});
+  verifiedPolicies.add(result);
+  return result;
 }
 export function availableModes({device,purpose,policy,now=Date.now()}){
   if(!['main','client'].includes(device)||!['staff','guardian'].includes(purpose))fail();
   // Only a freshly verified policy is to be supplied by the provisioning layer.
   // This function plans modes; it never opens a URL or authenticates a user.
-  const active=policy&&policy.expiresAt>now;
+  const active=policy&&verifiedPolicies.has(policy)&&policy.expiresAt>now;
   const routes=[];
   if(purpose==='staff'&&device==='main')routes.push(Object.freeze({mode:'local',origin:MAIN_ORIGIN}));
   if(active&&purpose==='staff'&&policy.lan)routes.push(Object.freeze({mode:'lan',origin:policy.lan}));

@@ -23,3 +23,5 @@ test('switch requires new authentication and no forwarded credentials',()=>asser
 test('uncertain writes never retried across providers',()=>assert.equal(transitionPlan({currentOrigin:defaults.staff,nextOrigin:'https://new.school.edu',hasPendingWrite:true}).action,'stop_and_reconcile'));
 test('no production sync or release flags enabled',()=>{const s=availableModes({device:'main',purpose:'staff',policy:null,now});assert.equal(s.automaticSyncEnabled,false);assert.equal(s.automaticFailoverOfWrites,false);assert.equal(s.releaseAuthorized,false)});
 test('unrecognised signed fields rejected',async()=>await assert.rejects(verifyConnectionPolicy(await envelope({...defaults,automaticUpdates:true}),options)));
+
+test('forged or cloned policy cannot authorise endpoints',async()=>{const p=await verifyConnectionPolicy(await envelope(),options);for(const policy of [defaults,{...p}])assert.deepEqual(availableModes({device:'client',purpose:'staff',policy,now}).routes,[])});
