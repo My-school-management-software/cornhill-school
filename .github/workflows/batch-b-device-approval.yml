@@ -1,0 +1,20 @@
+name: CHS-SOFTWARE-001 Batch B device approval candidate
+on:
+  push:
+    branches: [feat/chs-software-001-v125-branding-20261129]
+    paths:
+      - 'local-server/src/security/batch-b-device-approval.mjs'
+      - 'local-server/test/batch-b-device-approval.test.mjs'
+      - '.github/workflows/batch-b-device-approval.yml'
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test local-server/test/batch-b-device-approval.test.mjs local-server/test/v145-gateway-tls.test.mjs local-server/test/v144-gateway-proof.test.mjs native/cornhill-shell/test/startup.test.mjs native/cornhill-shell/test/connection-policy.test.mjs native/cornhill-shell/test/gateway-probe.test.mjs installer-integration/release-status.test.mjs
