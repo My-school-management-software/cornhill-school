@@ -1,0 +1,69 @@
+name: CHS-SOFTWARE-001 V126 native validation (TEST ONLY)
+on:
+  push:
+    branches: [feat/chs-software-001-v125-branding-20261129]
+    paths:
+      - '.github/workflows/v126-branded-validation.yml'
+      - 'native/cornhill-shell/**'
+permissions:
+  contents: read
+concurrency:
+  group: chs-v126-native-validation
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test native/cornhill-shell/test/startup.test.mjs installer-integration/release-status.test.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Use GitHub runner Android SDK (avoid retired tools package)
+        run: |
+          test -d "$ANDROID_HOME"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdk" ]; then sdk="$(command -v sdkmanager)"; fi
+          test -x "$sdk"
+          "$sdk" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Separate test-only app identity
+        working-directory: native/cornhill-shell
+        run: |
+          node -e 'const fs=require("fs");const p="src-tauri/tauri.conf.json";const c=JSON.parse(fs.readFileSync(p));c.identifier="ug.co.cornhill.school.validation";c.productName="CHS-SOFTWARE-001 Validation";fs.writeFileSync(p,JSON.stringify(c,null,2))'
+      - name: Generate icons and Android project
+        working-directory: native/cornhill-shell
+        run: |
+          cargo tauri icon ../../assets/cornhill-school-pwa-512.svg --output src-tauri/icons
+          cargo tauri android init --ci
+      - name: Compile debug-only APK
+        working-directory: native/cornhill-shell
+        run: cargo tauri android build --debug --apk --target aarch64 --ci
+      - name: Verify debug APK signatures and hashes
+        working-directory: native/cornhill-shell
+        run: |
+          mkdir -p "$RUNNER_TEMP/chs-v126"
+          find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' -exec cp {} "$RUNNER_TEMP/chs-v126/" \;
+          cd "$RUNNER_TEMP/chs-v126"
+          shopt -s nullglob
+          files=(*.apk)
+          test "${#files[@]}" -gt 0
+          for f in "${files[@]}"; do "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$f"; done
+          sha256sum *.apk > SHA256SUMS.txt
+          printf '%s\n' 'TEST ONLY. No school login, live data, or production sync. Not a release.' > README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CHS-SOFTWARE-001-V126-ANDROID-DEBUG-NOT-RELEASE
+          path: ${{ runner.temp }}/chs-v126
+          retention-days: 7
+          if-no-files-found: error

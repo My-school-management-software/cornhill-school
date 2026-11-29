@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "product": "CHS-SOFTWARE-001",
+  "institution": "CORNHILL NURSERY AND PRIMARY SCHOOL",
+  "motto": "WE SHARE ONE DREAM",
+  "channel": "production",
+  "releaseAuthorized": false,
+  "permanentGatewayAccepted": false,
+  "physicalDeviceAcceptance": false,
+  "backupUpgradeAccepted": false,
+  "formalReleaseGatesPassed": 0,
+  "packages": {
+    "windows": null,
+    "android": null
+  },
+  "automaticUpdatesEnabled": false,
+  "schoolDatabasePolicy": "preserve_existing_authoritative_database"
+}

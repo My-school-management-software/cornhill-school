@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {installerStatus} from './release-status.mjs';
+const manifest=JSON.parse(readFileSync(new URL('./release-status.json',import.meta.url),'utf8'));
+const config=JSON.parse(readFileSync(new URL('../native/cornhill-shell/src-tauri/tauri.conf.json',import.meta.url),'utf8'));
+const pwa=JSON.parse(readFileSync(new URL('../manifest.webmanifest',import.meta.url),'utf8'));
+test('product and institutional identity coexist',()=>{assert.equal(manifest.product,'CHS-SOFTWARE-001');assert.equal(manifest.institution,'CORNHILL NURSERY AND PRIMARY SCHOOL');assert.equal(manifest.motto,'WE SHARE ONE DREAM');assert.equal(config.productName,manifest.product)});
+test('native application identifier retained',()=>assert.equal(config.identifier,'ug.co.cornhill.school'));
+test('PWA identity retained',()=>{for(const k of ['id','scope','start_url'])assert.equal(pwa[k],'/apps/school-management/');assert.equal(pwa.short_name,manifest.product)});
+test('no production downloads or automatic updates',()=>{const s=installerStatus(manifest);assert.equal(s.releaseAvailable,false);assert.equal(s.windowsUrl,null);assert.equal(s.androidUrl,null);assert.equal(s.automaticUpdatesEnabled,false)});
+test('forged release flags and package URLs cannot activate distribution',()=>{const s=installerStatus({...manifest,releaseAuthorized:true,formalReleaseGatesPassed:5,automaticUpdatesEnabled:true,packages:{windows:'https://example.com/setup.exe',android:'https://example.com/app.apk'}});assert.equal(s.releaseAvailable,false);assert.equal(s.windowsUrl,null);assert.equal(s.androidUrl,null);assert.equal(s.automaticUpdatesEnabled,false)});
+test('invalid or missing manifest fails closed',()=>{for(const m of [null,{},'bad',{product:'other',schemaVersion:1}])assert.equal(installerStatus(m).releaseAvailable,false)});
+test('existing database preservation mandatory',()=>assert.equal(manifest.schoolDatabasePolicy,'preserve_existing_authoritative_database'));
+test('no production gates invented',()=>{assert.equal(manifest.formalReleaseGatesPassed,0);assert.equal(manifest.releaseAuthorized,false);assert.equal(manifest.packages.windows,null);assert.equal(manifest.packages.android,null)});
