@@ -1,0 +1,19 @@
+name: CHS-SOFTWARE-001 signed update staging review
+on:
+  push:
+    branches: [feat/chs-software-001-v125-branding-20261129]
+    paths:
+      - 'installer-integration/stage-signed-update*'
+      - '.github/workflows/signed-update-staging.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test installer-integration/stage-signed-update.test.mjs installer-integration/consolidated-status.test.mjs installer-integration/release-status.test.mjs
