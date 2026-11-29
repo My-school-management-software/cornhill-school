@@ -1,0 +1,35 @@
+name: CHS-SOFTWARE-001 outbound relay integration rehearsal
+on:
+  push:
+    branches: [feat/chs-software-001-v125-branding-20261129]
+    paths:
+      - 'local-server/release-candidates/outbound-relay/**'
+      - '.github/workflows/outbound-relay-integration.yml'
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: rehearsal
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: chs_relay_rehearsal
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rehearsal -d chs_relay_rehearsal"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-package-lock --no-audit --no-fund
+        working-directory: local-server/release-candidates/outbound-relay
+      - run: node --test local-server/release-candidates/outbound-relay/relay.test.mjs local-server/test/outbound-mailbox-envelope.test.mjs local-server/test/batch-b-device-approval.test.mjs
