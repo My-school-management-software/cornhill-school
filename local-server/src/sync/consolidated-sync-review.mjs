@@ -15,6 +15,19 @@ export async function uploadPending({queue,client}){
  }
  return {stored,expired,productionSyncEnabled:false};
 }
+// Durable transport cycle. Network failure does not mark an item committed,
+// and every attempted item stays retained for the next bounded retry.
+export async function retryDueOutbound({queue,client,limit=8,retryMs=60000}={}){
+ if(typeof queue?.claimDue!=='function'||typeof client?.upload!=='function')deny();
+ let stored=0,failed=0;
+ for(const item of queue.claimDue(limit,retryMs)){
+  try{
+   const ack=await client.upload(item.envelope);
+   queue.recordTransport(item.operationId,ack);stored++;
+  }catch{failed++}
+ }
+ return Object.freeze({stored,failed,productionSyncEnabled:false});
+}
 export async function reconcileMainMessage({envelope,mailbox,upKey,downKey,mainSigningKey,authorizeMailbox,readConfirmedJournal,now=Date.now()}){
  if(typeof authorizeMailbox!=='function'||typeof readConfirmedJournal!=='function'||mainSigningKey?.type!=='private'||mainSigningKey.asymmetricKeyType!=='ec'||mainSigningKey.asymmetricKeyDetails?.namedCurve!=='prime256v1')deny();
  const opened=openMailboxMessage(envelope,{mailbox,key:upKey,direction:'to-main',now});

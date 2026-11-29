@@ -1,0 +1,21 @@
+name: CHS-SOFTWARE-001 durable reconnect and receipt replay
+on:
+  push:
+    branches: [feat/chs-software-001-v125-branding-20261129]
+    paths:
+      - 'local-server/src/sync/durable-outbox.mjs'
+      - 'local-server/src/sync/consolidated-sync-review.mjs'
+      - 'local-server/test/outbound-reconnect.test.mjs'
+      - '.github/workflows/outbound-reconnect.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test local-server/test/outbound-reconnect.test.mjs local-server/test/durable-outbox.test.mjs local-server/test/consolidated-sync-review.test.mjs local-server/test/outbound-client-receipt.test.mjs
