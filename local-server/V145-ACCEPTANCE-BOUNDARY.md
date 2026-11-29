@@ -1,0 +1,4 @@
+# V145 acceptance boundary
+The V144 server and V143 client are exercised across real authenticated HTTPS sockets using temporary synthetic certificates and keys on 127.0.0.1 only. No school data, credentials, external DNS, public listener or production installation. No disabled TLS checks. The native builds remain validation-only.
+
+Before production release: authorized school administrator selects a reachable gateway and reviews provider/privacy terms; staff/guardian endpoints and trusted key provisioning must be implemented, including secure device registration/revocation and per-account permissions; school-controlled network and independent internet device tests must pass; working offline posting requires explicit acceptance; distribution needs authentic signed packages and rollback testing. Do not use the neighbor's router as a production ingress point. All five formal readiness gates remain open until independently satisfied.
