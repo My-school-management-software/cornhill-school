@@ -1,0 +1,50 @@
+name: CORNHILL V124 Windows client validation (TEST ONLY)
+on:
+  push:
+    branches: [feat/cornhill-v124-native-validation-20261129]
+    paths:
+      - '.github/workflows/v124-windows-client-validation.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test native/cornhill-shell/test/startup.test.mjs
+      - uses: dtolnay/rust-toolchain@stable
+      - run: choco install nsis --no-progress -y
+      - run: cargo install tauri-cli --version "^2" --locked
+      - name: Separate test-only application identity
+        working-directory: native/cornhill-shell
+        run: |
+          node -e 'const fs=require("fs");const p="src-tauri/tauri.conf.json";const c=JSON.parse(fs.readFileSync(p));c.identifier="ug.co.cornhill.school.validation";c.productName="CORNHILL Validation";fs.writeFileSync(p,JSON.stringify(c,null,2))'
+      - name: Generate icons
+        working-directory: native/cornhill-shell
+        run: cargo tauri icon ../../assets/cornhill-school-pwa-512.svg --output src-tauri/icons
+      - name: Build unsigned validation installer
+        working-directory: native/cornhill-shell
+        run: cargo tauri build --bundles nsis --no-sign
+      - name: Verify output and record hashes
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'cornhill-v124-win'
+          New-Item -ItemType Directory -Path $out -ErrorAction Stop | Out-Null
+          $files = @(Get-ChildItem 'native/cornhill-shell/src-tauri/target/release/bundle/nsis' -Filter '*.exe' -File)
+          if ($files.Count -lt 1) { throw 'No validation EXE produced.' }
+          foreach ($f in $files) {
+            Copy-Item -LiteralPath $f.FullName -Destination $out
+            $hash = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash
+            "$hash  $($f.Name)" | Add-Content -Path (Join-Path $out 'SHA256SUMS.txt') -Encoding ascii
+          }
+          'TEST ONLY. Unsigned, no school login or data. Do not bypass Windows protection. Not a release.' | Set-Content -Path (Join-Path $out 'README.txt')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CORNHILL-V124-WINDOWS-UNSIGNED-NOT-RELEASE
+          path: ${{ runner.temp }}/cornhill-v124-win
+          retention-days: 7
+          if-no-files-found: error
