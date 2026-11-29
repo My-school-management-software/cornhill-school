@@ -1,0 +1,5 @@
+# V143 connection candidate (not a release)
+
+Windows and Android validation shells now display advisory network availability without assuming an internet connection is a school connection. The separate gateway probe verifies a fresh, signed challenge from a previously provisioned school gateway. It sends no school login, cookie, learner data or financial record, refuses redirects and timeouts, and grants no login or write capability.
+
+The probe is not invoked by the shell. Production provisioning, secure storage of pinned proof keys and policy revision floors, gateway proof endpoint implementation, DNS/TLS, approved reachable infrastructure, and physical device acceptance remain required. The gateway must use a separate protected proof-signing key; it must never hold the policy signing key. A successful proof does not authorize staff or parent access. Do not expose the PostgreSQL server or change a third party router. No school records in this repository. No production release, sync, or update is enabled.

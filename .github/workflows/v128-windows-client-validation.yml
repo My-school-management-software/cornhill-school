@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test native/cornhill-shell/test/startup.test.mjs installer-integration/release-status.test.mjs
+      - run: node --test native/cornhill-shell/test/startup.test.mjs native/cornhill-shell/test/connection-policy.test.mjs native/cornhill-shell/test/gateway-probe.test.mjs installer-integration/release-status.test.mjs
       - uses: dtolnay/rust-toolchain@stable
       - run: choco install nsis --no-progress -y
       - run: cargo install tauri-cli --version "^2" --locked

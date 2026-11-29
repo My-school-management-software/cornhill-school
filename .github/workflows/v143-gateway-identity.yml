@@ -1,0 +1,20 @@
+name: CHS-SOFTWARE-001 V143 gateway identity candidate
+on:
+  push:
+    branches: [feat/chs-software-001-v125-branding-20261129]
+    paths:
+      - 'native/cornhill-shell/connection/**'
+      - 'native/cornhill-shell/test/**'
+      - '.github/workflows/v143-gateway-identity.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test native/cornhill-shell/test/startup.test.mjs native/cornhill-shell/test/connection-policy.test.mjs native/cornhill-shell/test/gateway-probe.test.mjs installer-integration/release-status.test.mjs
