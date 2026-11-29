@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID,randomBytes,generateKeyPairSync} from 'node:crypto';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createDurableOutbox} from '../src/sync/durable-outbox.mjs';
+import {sealMailboxMessage} from '../src/sync/outbound-mailbox-envelope.mjs';
+import {uploadPending,reconcileMainMessage,acceptDeviceResponse} from '../src/sync/consolidated-sync-review.mjs';
+import {readGuardianProjection} from '../src/security/guardian-projection-review.mjs';
+test('consolidated encrypted queue to main reconciliation to signed receipt (synthetic adapters)',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'chs-consolidated-')),mailbox=randomUUID(),upKey=randomBytes(32),downKey=randomBytes(32),keys=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),now=Date.now(),staffId=randomUUID();
+ const queue=createDurableOutbox({filename:join(dir,'queue.sqlite'),mailbox,key:upKey,trustedMainKey:keys.publicKey,clock:()=>now});
+ t.after(()=>{queue.close();rmSync(dir,{recursive:true,force:true})});
+ const batchId=randomUUID(),body={batchId,assessmentId:randomUUID(),classId:randomUUID(),proposals:[{synthetic:true}]};
+ const envelope=sealMailboxMessage({mailbox,direction:'to-main',payload:Buffer.from(JSON.stringify(body)),key:upKey,messageId:batchId,now});
+ queue.enqueue(envelope);let sent,reads=0;
+ const client={async upload(e){sent=e;return {messageId:e.header.messageId,transportStored:true,authoritativeCommitConfirmed:false,retainPendingLocalMessage:true}}};
+ assert.equal((await uploadPending({queue,client})).stored,1);assert.equal(queue.pending()[0].state,'stored');assert.equal((await uploadPending({queue,client})).stored,0);
+ const opts={envelope:sent,mailbox,upKey,downKey,mainSigningKey:keys.privateKey,now,authorizeMailbox:async()=>({active:true,deviceApproved:true,scope:'academic-marks',staffId}),readConfirmedJournal:async()=>{reads++;return {confirmed:false}}};
+ const waiting=await reconcileMainMessage(opts);assert.equal(waiting.response,null);assert.equal(queue.pending().length,1);
+ await assert.rejects(reconcileMainMessage({...opts,authorizeMailbox:async()=>({active:false})}));assert.equal(reads,1);
+ const confirmed=await reconcileMainMessage({...opts,readConfirmedJournal:async r=>{assert.equal(r.staffId,staffId);assert.deepEqual(r.body,body);return {confirmed:true,operationId:r.operationId,operationDigest:r.operationDigest,journalId:batchId,committedAt:now}}});
+ assert.equal(acceptDeviceResponse({queue,envelope:confirmed.response,mailbox,downKey,now}).authoritativeCommitConfirmed,true);assert.equal(queue.pending().length,0);
+});
+test('guardian projection uses exact existing approved-learner repository and omits private fields',async()=>{
+ const id=randomUUID(),now=Date.now(),principal={id,principalType:'guardian',accountStatus:'active',session:{expiresAt:new Date(now+60000).toISOString(),revokedAt:null}};
+ const row={learnerId:randomUUID(),pupilCode:'SYNTH001',firstName:'Synthetic',lastName:'Learner',className:'P4',status:'Active',lin:'private',phone:'private',staff:'private'};
+ const repository={async listApprovedLearners(a,c){assert.equal(a,id);assert.equal(c,row.pupilCode);return [row]}};
+ const opts={principal,pupilCode:row.pupilCode,repository,now};
+ const p=await readGuardianProjection(opts);assert.equal(p.readOnly,true);assert.equal(p.firstName,'Synthetic');assert.ok(!('lin' in p));assert.ok(!('staff' in p));
+ await assert.rejects(readGuardianProjection({...opts,principal:{...principal,principalType:'staff'}}));
+ await assert.rejects(readGuardianProjection({...opts,principal:{...principal,session:{...principal.session,revokedAt:1}}}));
+ await assert.rejects(readGuardianProjection({...opts,repository:{listApprovedLearners:async()=>[]}}));
+ await assert.rejects(readGuardianProjection({...opts,repository:{listApprovedLearners:async()=>[{...row,pupilCode:'OTHER'}]}}));
+});
