@@ -28,6 +28,6 @@ if(typeof document!=='undefined'){
     const state=gatewayStartupState();
     document.getElementById('status').textContent=state.gatewayConfigured?
       'Gateway address configured. This test build is not authorised for school sign-in.':
-      'Permanent gateway not yet configured. School sign-in is unavailable in this test build.';
+      'Outbound synchronization is not yet provisioned. School sign-in is unavailable in this test build.';
   });
 }
