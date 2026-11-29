@@ -1,0 +1,2 @@
+# Candidate only
+Node 24 SQLite queue persists encrypted envelopes and operation digests; exact retries, retained expired items and pinned signed authoritative receipts. No actual transaction posting, OS key storage, native/browser integration, filesystem security or automatic retention. The signer must issue receipts only after the main PostgreSQL journal commits authorized work. No production activation or data.
