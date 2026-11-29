@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "CORNHILL School",
+  "productName": "CHS-SOFTWARE-001",
   "version": "1.0.0",
   "identifier": "ug.co.cornhill.school",
   "build": {
@@ -10,7 +10,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "CORNHILL Nursery and Primary School",
+        "title": "CHS-SOFTWARE-001 — CORNHILL NURSERY AND PRIMARY SCHOOL",
         "width": 1380,
         "height": 900,
         "minWidth": 980,
@@ -29,8 +29,8 @@
       "nsis"
     ],
     "category": "Education",
-    "shortDescription": "CORNHILL School Management System",
-    "longDescription": "The official CORNHILL Nursery and Primary School management application for authorised school staff.",
+    "shortDescription": "CHS-SOFTWARE-001 School Management System",
+    "longDescription": "CHS-SOFTWARE-001 for authorised staff of CORNHILL NURSERY AND PRIMARY SCHOOL.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
