@@ -1,0 +1,20 @@
+name: CHS-SOFTWARE-001 V130 connection policy
+on:
+  push:
+    branches: [feat/chs-software-001-v125-branding-20261129]
+    paths:
+      - 'native/cornhill-shell/connection/connection-policy.mjs'
+      - 'native/cornhill-shell/test/connection-policy.test.mjs'
+      - '.github/workflows/v130-connection-policy.yml'
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test native/cornhill-shell/test/connection-policy.test.mjs native/cornhill-shell/test/startup.test.mjs installer-integration/release-status.test.mjs

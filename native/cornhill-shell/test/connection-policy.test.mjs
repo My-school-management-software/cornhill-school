@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {verifyConnectionPolicy,availableModes,transitionPlan,MAIN_ORIGIN} from '../connection/connection-policy.mjs';
+const subtle=webcrypto.subtle, now=1795978800000;
+const keys=await subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
+const defaults={schema:1,product:'CHS-SOFTWARE-001',school:'cornhill-school',revision:7,issuedAt:now-1000,expiresAt:now+86400_000,lan:'https://school.lan',staff:'https://staff.school.edu',guardian:'https://parents.school.edu'};
+const options={trustedPublicKey:keys.publicKey,minimumRevision:7,now,subtle};
+async function envelope(p=defaults,signer=keys.privateKey){const b=Buffer.from(JSON.stringify(p));return {payload:b.toString('base64url'),signature:Buffer.from(await subtle.sign({name:'ECDSA',hash:'SHA-256'},signer,b)).toString('base64url')}}
+test('signed school policy accepted and immutable',async()=>{const p=await verifyConnectionPolicy(await envelope(),options);assert.deepEqual(p,defaults);assert.ok(Object.isFrozen(p))});
+test('wrong signing key rejected',async()=>{const k=await subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);await assert.rejects(verifyConnectionPolicy(await envelope(defaults,k.privateKey),options))});
+test('modified payload rejected',async()=>{const e=await envelope();e.payload=Buffer.from(JSON.stringify({...defaults,staff:'https://other.school.edu'})).toString('base64url');await assert.rejects(verifyConnectionPolicy(e,options))});
+test('missing pinned trust or revision floor rejected',async()=>{const e=await envelope();await assert.rejects(verifyConnectionPolicy(e,{...options,trustedPublicKey:null}));await assert.rejects(verifyConnectionPolicy(e,{...options,minimumRevision:undefined}))});
+test('rollback, expiration, future issuance and overlong validity rejected',async()=>{for(const patch of [{revision:6},{expiresAt:now},{issuedAt:now+60_001},{expiresAt:now+31*86400_000}])await assert.rejects(verifyConnectionPolicy(await envelope({...defaults,...patch}),options))});
+test('wrong product or school rejected',async()=>{for(const patch of [{product:'CHS-SOFTWARE-002'},{school:'other-school'}])await assert.rejects(verifyConnectionPolicy(await envelope({...defaults,...patch}),options))});
+test('temporary, HTTP, URL credentials, loopback and unapproved hosted endpoints rejected',async()=>{for(const staff of ['http://staff.school.edu','https://u:p@staff.school.edu','https://localhost:4174','https://x.trycloudflare.com','https://x.vercel.app','https://x.supabase.co'])await assert.rejects(verifyConnectionPolicy(await envelope({...defaults,staff}),options))});
+test('LAN requires exact approved TLS hostname, no paths or public fallback',async()=>{for(const lan of ['http://school.lan','https://school.lan/app','https://school.lan:8443','https://school.edu'])await assert.rejects(verifyConnectionPolicy(await envelope({...defaults,lan}),options))});
+test('guardian origin is separate and no staff fallback',async()=>{await assert.rejects(verifyConnectionPolicy(await envelope({...defaults,guardian:defaults.staff}),options));const p=await verifyConnectionPolicy(await envelope(),options);assert.deepEqual(availableModes({device:'client',purpose:'guardian',policy:p,now}).routes,[{mode:'guardian',origin:defaults.guardian}])});
+test('main loopback remains independent of providers',()=>assert.deepEqual(availableModes({device:'main',purpose:'staff',policy:null,now}).routes,[{mode:'local',origin:MAIN_ORIGIN}]));
+test('client never uses main loopback and expired policy is unavailable',async()=>{const p=await verifyConnectionPolicy(await envelope(),options);assert.deepEqual(availableModes({device:'client',purpose:'staff',policy:p,now}).routes.map(r=>r.mode),['lan','remote']);assert.deepEqual(availableModes({device:'client',purpose:'staff',policy:p,now:p.expiresAt}).routes,[])});
+test('replacement provider can be authorised without changing school identity',async()=>{const next=await verifyConnectionPolicy(await envelope({...defaults,revision:8,staff:'https://new.school.edu'}),options);assert.equal(next.school,defaults.school);assert.equal(next.staff,'https://new.school.edu')});
+test('switch requires new authentication and no forwarded credentials',()=>assert.deepEqual(transitionPlan({currentOrigin:defaults.staff,nextOrigin:'https://new.school.edu',hasPendingWrite:false}),{action:'reauthenticate',forwardCredentials:false,retryWrite:false}));
+test('uncertain writes never retried across providers',()=>assert.equal(transitionPlan({currentOrigin:defaults.staff,nextOrigin:'https://new.school.edu',hasPendingWrite:true}).action,'stop_and_reconcile'));
+test('no production sync or release flags enabled',()=>{const s=availableModes({device:'main',purpose:'staff',policy:null,now});assert.equal(s.automaticSyncEnabled,false);assert.equal(s.automaticFailoverOfWrites,false);assert.equal(s.releaseAuthorized,false)});
+test('unrecognised signed fields rejected',async()=>await assert.rejects(verifyConnectionPolicy(await envelope({...defaults,automaticUpdates:true}),options)));
