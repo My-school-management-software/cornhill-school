@@ -1,0 +1,5 @@
+# V144 proof endpoint — review candidate only
+
+Adds a server-side proof handler compatible with V143, using separate P-256 staff/guardian proof keys, distinct from the policy signing key. Requests must carry an exact fresh challenge, purpose, policy revision and host; direct TLS is required. No forwarded-header trust, no school credentials, no database dependency, no proxying, no listening socket. A bounded per-handler signing budget limits requests; operational rate limiting and monitoring are still required. No cross-origin browser integration or persistent provisioning is supplied.
+
+Tests generate ephemeral synthetic keys and exercise the actual Node signature against the V143 WebCrypto client using an in-process transport adapter. They do not constitute real network or TLS acceptance. The candidate is not wired into the working Windows server and must not be copied into a public gateway without review. Production key custody, device approval/revocation, endpoint reachability, authorization isolation, physical-device testing, actual offline posting and signed distribution remain outstanding. No change to production release status.
