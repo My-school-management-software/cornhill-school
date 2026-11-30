@@ -8,6 +8,8 @@ on:
       - 'local-server/test/pilot-relay-client.test.mjs'
       - 'local-server/src/sync/pilot-device-cycle.mjs'
       - 'local-server/test/pilot-device-cycle.test.mjs'
+      - 'local-server/src/sync/pilot-main-cycle.mjs'
+      - 'local-server/test/pilot-main-cycle.test.mjs'
       - '.github/workflows/chs-pilot-client.yml'
 permissions:
   contents: read
@@ -25,4 +27,5 @@ jobs:
           node-version: '24'
       - run: node --check local-server/src/sync/pilot-relay-client.mjs
       - run: node --check local-server/src/sync/pilot-device-cycle.mjs
-      - run: node --test local-server/test/pilot-relay-client.test.mjs local-server/test/pilot-device-cycle.test.mjs local-server/test/consolidated-sync-review.test.mjs local-server/test/durable-outbox.test.mjs
+      - run: node --check local-server/src/sync/pilot-main-cycle.mjs
+      - run: node --test local-server/test/pilot-relay-client.test.mjs local-server/test/pilot-device-cycle.test.mjs local-server/test/pilot-main-cycle.test.mjs local-server/test/consolidated-sync-review.test.mjs local-server/test/durable-outbox.test.mjs
