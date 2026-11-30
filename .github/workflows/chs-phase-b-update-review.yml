@@ -20,3 +20,14 @@ jobs:
         with:
           node-version: '24'
       - run: node --test release-candidates/phase-b/*.test.mjs installer-integration/*.test.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python release-candidates/phase-b/verify-android-package.test.py
+      - name: Parse native Windows package verifier
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $t=$null; $e=$null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'release-candidates/phase-b/verify-windows-package.ps1').Path,[ref]$t,[ref]$e)
+          if($e.Count -gt 0){throw 'Windows package verifier syntax error'}
