@@ -1,11 +1,20 @@
 // Called only by the isolated PostgreSQL CI workflow after local migrations.
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,randomBytes,generateKeyPairSync} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import pg from 'pg';
 import {readLocalDatabaseConfig,readIsolatedTestDatabaseTarget} from '../../src/db/config.mjs';
 import {operationDigest} from '../../src/sync/authoritative-receipt.mjs';
 import {createIsolatedAcademicJournal} from './journal.mjs';
+import {createRelayHandler,publicIdentity,enrollmentProof,signedCommand} from '../signed-relay/relay-cloud-core.mjs';
+import {createRelayEndpoint} from '../signed-relay/relay-endpoint.mjs';
+import {createPostgresRelayStore} from '../signed-relay/postgres-store.mjs';
+import {createPilotRelayClient} from '../../src/sync/pilot-relay-client.mjs';
+import {createPilotMainCycle,createPilotReceiptStore} from '../../src/sync/pilot-main-cycle.mjs';
+import {createPilotDeviceCycle} from '../../src/sync/pilot-device-cycle.mjs';
+import {createPilotMainSupervisor} from '../../src/sync/pilot-main-supervisor.mjs';
+import {createDurableOutbox} from '../../src/sync/durable-outbox.mjs';
+import {sealMailboxMessage,openMailboxMessage} from '../../src/sync/outbound-mailbox-envelope.mjs';
 const target=readIsolatedTestDatabaseTarget();
 if(!target||process.env.CI!=='true')throw Error('Disposable CI only');
 const pool=new pg.Pool(readLocalDatabaseConfig());
@@ -40,6 +49,55 @@ try{
  await assert.rejects(journal.applyReviewed({staffId,bytes:Buffer.from(JSON.stringify(rollbackBody)),reviewed:true}));
  assert.equal(Number((await pool.query('SELECT score FROM cornhill_school.learner_marks WHERE assessment_id=$1 AND learner_id=$2 AND subject_id=$3',[assessmentId,learnerId,subjectId])).rows[0].score),81);
  assert.equal((await pool.query('SELECT count(*)::int AS n FROM chs_academic_review.journal')).rows[0].n,1);
+ // Connect the actual journal reader to the signed relay and device queue.
+ // Only the independent, explicit CI review step can commit the marks.
+ await pool.query(readFileSync(new URL('../signed-relay/fixture.sql',import.meta.url),'utf8'));
+ const relayPool=new pg.Pool({...readLocalDatabaseConfig(),user:'chs_relay_ci_runtime',password:'ci-relay-runtime-only',max:2});
+ let queue,receiptStore;
+ try{
+  await assert.rejects(relayPool.query('SELECT score FROM cornhill_school.learner_marks'),{code:'42501'});
+  await assert.rejects(relayPool.query('SELECT * FROM chs_academic_review.journal'),{code:'42501'});
+  const a=generateKeyPairSync('ed25519'),m=generateKeyPairSync('ed25519'),d=generateKeyPairSync('ed25519');
+  const signer=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+  const adminId=randomUUID(),mainId=randomUUID(),mailbox=randomUUID(),upKey=randomBytes(32),downKey=randomBytes(32);
+  const authority={adminId,mainId,adminPublic:publicIdentity(a.publicKey),mainPublic:publicIdentity(m.publicKey)};
+  await pool.query('INSERT INTO chs_relay_candidate.authority VALUES(1,$1,$2,$3,$4)',[adminId,authority.adminPublic,mainId,authority.mainPublic]);
+  const handler=createRelayHandler({...authority,store:createPostgresRelayStore(relayPool)});
+  const devicePublic=publicIdentity(d.publicKey),proof=enrollmentProof({deviceId:mailbox,devicePublic,adminId,devicePrivate:d.privateKey});
+  assert.equal((await handler.handle(signedCommand({actor:adminId,action:'register',payload:{deviceId:mailbox,devicePublic,proof},privateKey:a.privateKey}))).state,'REGISTERED');
+  const endpoint=createRelayEndpoint(handler,{trustedSupabaseGateway:true});
+  const fetchImpl=async(url,opts)=>{const response=await endpoint(new Request(url,opts));Object.defineProperty(response,'url',{value:url});return response};
+  const accessKey=randomBytes(32).toString('base64url');
+  const make=(actor,side,signingKey)=>createPilotRelayClient({pilotOrigin:'https://bfzjanerrfdbzvxtsljh.supabase.co',mailbox,actor,side,signingKey,gatewayJwt:'test.gateway.jwt',accessKey,fetchImpl,syntheticOnly:true});
+  const deviceClient=make(mailbox,'device',d.privateKey),mainClient=make(mainId,'main',m.privateKey);
+  queue=createDurableOutbox({filename:':memory:',mailbox,key:upKey,trustedMainKey:signer.publicKey});
+  receiptStore=createPilotReceiptStore({filename:':memory:',syntheticOnly:true});
+  const nextBody={...body,batchId:randomUUID(),proposals:[{...mark,score:87,expectedScore:81}]};
+  const nextBytes=Buffer.from(JSON.stringify(nextBody));
+  const envelope=sealMailboxMessage({mailbox,direction:'to-main',payload:nextBytes,key:upKey,messageId:nextBody.batchId});
+  queue.enqueue(envelope);
+  const device=createPilotDeviceCycle({queue,client:deviceClient,mailbox,downKey,syntheticOnly:true});
+  const main=createPilotMainCycle({client:mainClient,receiptStore,mailbox,upKey,downKey,mainSigningKey:signer.privateKey,syntheticOnly:true,authorizeMailbox:async id=>id===mailbox?{active:true,deviceApproved:true,scope:'academic-marks',staffId}:null,readConfirmedJournal:journal.readConfirmedJournal});
+  const supervisor=createPilotMainSupervisor({syntheticOnly:true,listMailboxes:mainClient.listMailboxes,cycleForMailbox:async id=>{assert.equal(id,mailbox);return main}});
+  assert.equal((await device.run()).stored,1);
+  assert.equal((await supervisor.run()).state,'AWAITING_AUTHORITATIVE_COMMIT');
+  assert.equal(queue.pending()[0].state,'stored');
+  const getScore=async()=>Number((await pool.query('SELECT score FROM cornhill_school.learner_marks WHERE assessment_id=$1 AND learner_id=$2 AND subject_id=$3',[assessmentId,learnerId,subjectId])).rows[0].score);
+  assert.equal(await getScore(),81,'Transport cannot post a mark');
+  const pending=await mainClient.poll();assert.equal(pending.length,1);
+  const received=await mainClient.receive(pending[0]);
+  const opened=openMailboxMessage(received.envelope,{mailbox,key:upKey,direction:'to-main'});
+  try{assert.deepEqual(opened.payload,nextBytes);await journal.applyReviewed({staffId,bytes:opened.payload,reviewed:true})}
+  finally{opened.payload.fill(0)}
+  assert.equal(await getScore(),87);
+  assert.equal((await supervisor.run()).state,'COMPLETE');
+  const result=await device.run();assert.equal(result.confirmedReceipts,1);assert.equal(result.acknowledged,1);
+  assert.equal(queue.pending().length,0);
+  assert.equal(queue.enqueue(envelope).authoritativeCommitConfirmed,true);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM chs_academic_review.journal')).rows[0].n,2);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM chs_relay_candidate.messages WHERE ack=1')).rows[0].n,2);
+  console.log('CHS_REVIEWED_MARK_END_TO_END_PASS: actual PostgreSQL mark commit, journal, signed relay and durable device confirmation; synthetic CI only');
+ }finally{queue?.close();receiptStore?.close();await relayPool.end()}
  await pool.query("UPDATE cornhill_auth.staff_accounts SET account_status='disabled' WHERE id=$1",[staffId]);
  await assert.rejects(journal.readConfirmedJournal(input));
  await assert.rejects(pool.query('DELETE FROM chs_academic_review.journal'),{code:'42501'});
