@@ -140,6 +140,9 @@ jobs:
       - name: Rehearse reviewed mark batches and authoritative journal in disposable database
         run: node release-candidates/academic-journal/verify.mjs
 
+      - name: Rehearse existing V142 journal compatibility without replacing installed migrations
+        run: node release-candidates/v142-bridge/verify.mjs
+
   windows-unit:
     runs-on: windows-latest
     defaults:
