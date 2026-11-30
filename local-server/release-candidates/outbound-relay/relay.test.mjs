@@ -10,7 +10,7 @@ import pg from 'pg';
 import {createLoopbackRelayHandler} from './relay-handler.mjs';
 import {sealMailboxMessage,openMailboxMessage,classifyRelayReceipt} from '../../src/sync/outbound-mailbox-envelope.mjs';
 
-test('outbound-only encrypted mailbox over real TLS and PostgreSQL 17 (synthetic)',async t=>{
+test('outbound-only encrypted mailbox over real TLS and PostgreSQL 17 (synthetic)',{skip:process.env.CHS_ISOLATED_RELAY_TEST!=='1'?'Requires dedicated disposable PostgreSQL relay service':false},async t=>{
  const admin=new pg.Pool({host:'127.0.0.1',port:5432,database:'chs_relay_rehearsal',user:'rehearsal',password:'synthetic-ci-only'});
  const dir=mkdtempSync(join(tmpdir(),'chs-relay-'));
  const servers=[];
@@ -18,6 +18,9 @@ test('outbound-only encrypted mailbox over real TLS and PostgreSQL 17 (synthetic
  t.after(async()=>{for(const s of servers){s.closeAllConnections();if(s.listening)await new Promise(r=>s.close(r))}if(pool)await pool.end();await admin.end();rmSync(dir,{recursive:true,force:true})});
  const db=await admin.query("SELECT current_database() AS db, current_setting('server_version_num')::integer AS v");
  assert.equal(db.rows[0].db,'chs_relay_rehearsal');assert.equal(Math.floor(db.rows[0].v/10000),17);
+ const clean=await admin.query("SELECT count(*)::int AS n FROM pg_namespace WHERE nspname NOT IN ('pg_catalog','information_schema','public') AND nspname NOT LIKE 'pg_%'");
+ assert.equal(clean.rows[0].n,0,'Rehearsal requires a fresh disposable database');
+ const role=await admin.query("SELECT count(*)::int AS n FROM pg_roles WHERE rolname='chs_relay_api'");assert.equal(role.rows[0].n,0,'Rehearsal requires a fresh disposable cluster');
  await admin.query(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
  await admin.query("CREATE ROLE chs_relay_api LOGIN PASSWORD 'synthetic-api-only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS");
  await admin.query('GRANT USAGE ON SCHEMA chs_relay_review TO chs_relay_api; GRANT SELECT ON chs_relay_review.access_keys TO chs_relay_api; GRANT SELECT,INSERT ON chs_relay_review.messages TO chs_relay_api; GRANT USAGE ON ALL SEQUENCES IN SCHEMA chs_relay_review TO chs_relay_api');
