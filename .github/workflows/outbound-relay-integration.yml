@@ -1,7 +1,7 @@
 name: CHS-SOFTWARE-001 outbound relay integration rehearsal
 on:
   push:
-    branches: [feat/chs-software-001-v125-branding-20261129]
+    branches: [feat/chs-software-001-v125-branding-20261129, feat/chs-software-001-pilot-client-20261130]
     paths:
       - 'local-server/release-candidates/outbound-relay/**'
       - '.github/workflows/outbound-relay-integration.yml'
@@ -29,7 +29,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
       - run: npm install --ignore-scripts --no-package-lock --no-audit --no-fund
         working-directory: local-server/release-candidates/outbound-relay
-      - run: node --test local-server/release-candidates/outbound-relay/relay.test.mjs local-server/test/outbound-mailbox-envelope.test.mjs local-server/test/batch-b-device-approval.test.mjs
+      - env:
+          CHS_ISOLATED_RELAY_TEST: '1'
+        run: node --test local-server/release-candidates/outbound-relay/relay.test.mjs local-server/test/outbound-mailbox-envelope.test.mjs local-server/test/batch-b-device-approval.test.mjs
