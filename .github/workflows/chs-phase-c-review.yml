@@ -1,0 +1,22 @@
+name: CHS Phase C acceptance preparation
+on:
+  push:
+    branches: [feat/chs-software-001-pilot-client-20261130]
+    paths:
+      - 'release-candidates/phase-c/**'
+      - '.github/workflows/chs-phase-c-review.yml'
+permissions:
+  contents: read
+jobs:
+  acceptance-review:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test release-candidates/phase-c/*.test.mjs local-server/test/full-school-readiness.test.mjs
