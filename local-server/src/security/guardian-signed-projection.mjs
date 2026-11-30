@@ -26,7 +26,11 @@ export async function createGuardianSnapshot({guardianId,pupilCode,repository,re
  const p={product:PRODUCT,version:1,guardianId,learnerId:r.learnerId,pupilCode:r.pupilCode,issuedAt:now,expiresAt:now+MAX_AGE,accessRevision:access.revision,profile:{firstName:r.firstName,lastName:r.lastName,className:r.className}};
  return {projection:p,signature:sign('sha256',canonical(p),{key:signingKey,dsaEncoding:'ieee-p1363'}).toString('base64url')};
 }
-export async function verifyGuardianSnapshot({envelope,principal,pupilCode,readAccess,trustedMainKey,now=Date.now()}={}){
+export async function verifyGuardianSnapshot({envelope,principal,pupilCode,readAccess,trustedMainKey,now,clock=Date.now}={}){
+ if(typeof clock!=='function')deny();
+ const fixedTime=now!==undefined;
+ const startedAt=now??clock();
+ now=startedAt;
  keyOK(trustedMainKey,'public');
  if(!Number.isSafeInteger(now)||!exact(envelope,['projection','signature'])||!code.test(pupilCode)||principal?.principalType!=='guardian'||principal.accountStatus!=='active'||!uuid.test(principal.id)||!principal.session||principal.session.revokedAt!=null||!Number.isFinite(Date.parse(principal.session.expiresAt))||Date.parse(principal.session.expiresAt)<=now||typeof readAccess!=='function')deny();
  const p=envelope.projection,b=canonical(p),s=envelope.signature;
@@ -34,6 +38,8 @@ export async function verifyGuardianSnapshot({envelope,principal,pupilCode,readA
  const sig=Buffer.from(s,'base64url');
  if(sig.length!==64||sig.toString('base64url')!==s||!verify('sha256',b,{key:trustedMainKey,dsaEncoding:'ieee-p1363'},sig))deny();
  const access=await readAccess(principal.id,p.learnerId);
- if(access?.approved!==true||access.guardianId!==principal.id||access.learnerId!==p.learnerId||access.revision!==p.accessRevision||!Number.isSafeInteger(access.verifiedAt)||access.verifiedAt>now||now-access.verifiedAt>MAX_AGE)deny();
+ const checkedAt=fixedTime?now:clock();
+ if(!Number.isSafeInteger(checkedAt)||checkedAt<startedAt||p.expiresAt<=checkedAt||Date.parse(principal.session.expiresAt)<=checkedAt)deny();
+ if(access?.approved!==true||access.guardianId!==principal.id||access.learnerId!==p.learnerId||access.revision!==p.accessRevision||!Number.isSafeInteger(access.verifiedAt)||access.verifiedAt>checkedAt||checkedAt-access.verifiedAt>MAX_AGE)deny();
  return Object.freeze({pupilCode:p.pupilCode,...p.profile,asOf:new Date(p.issuedAt).toISOString(),expiresAt:new Date(p.expiresAt).toISOString(),readOnly:true});
 }
