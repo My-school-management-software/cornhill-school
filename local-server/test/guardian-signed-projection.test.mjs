@@ -32,3 +32,11 @@ test('main cannot sign unapproved relation or wrong learner code',async()=>{
  await assert.rejects(createGuardianSnapshot({...create,repository:{listApprovedLearners:async()=>[]}}));
  await assert.rejects(createGuardianSnapshot({...create,repository:{listApprovedLearners:async()=>[{...row,pupilCode:'OTHER'}]}}));
 });
+
+test('live clock rechecks database freshness and expires the session during lookup',async()=>{
+ let calls=0;
+ const clock=()=>now+(calls++===0?0:10);
+ assert.equal((await verifyGuardianSnapshot({...opts,now:undefined,clock,readAccess:async()=>({...access,verifiedAt:now+5})})).firstName,'Synthetic');
+ calls=0;
+ await assert.rejects(verifyGuardianSnapshot({...opts,now:undefined,clock,principal:{...principal,session:{revokedAt:null,expiresAt:new Date(now+5).toISOString()}},readAccess:async()=>({...access,verifiedAt:now+5})}));
+});
