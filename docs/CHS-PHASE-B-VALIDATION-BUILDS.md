@@ -1,0 +1,8 @@
+# Phase B evidence — 30 November 2026
+GitHub Actions run 46486207782, source d7ac8671b9bca131fdad4948774b3f88d9fb3fa8: both Android and Windows jobs completed successfully.
+- Android ARM64 debug validation archive: artifact 15410966862; 34,244,258 bytes; archive SHA-256 7718ebdd2738d975caeae43c2026af142a1ca26c62251a9a6e516c9a1bbcce69.
+- Windows unsigned validation archive: artifact 15409714670; 1,997,274 bytes; archive SHA-256 cd26a25fdd93e446f7bdf717ab40de5ec9be91721a216a63ac3432308dc0527c.
+These are GitHub artifact ZIP digests, not APK/EXE digests. Both use separate validation application identity and locked login. Do not distribute as school software; no bypass of native security. The archive IDs are short-lived CI records, not permanent download endpoints. No production signing or real device acceptance inferred.
+The existing installer centre is preserved. Separate status and preview components are prepared but not published. The signed evidence aggregator validates structural binding and independent review keys in a synthetic rehearsal only, not evidence truth or release authorization.
+## Mandatory follow-up
+Involve Codex with authorized local access to complete Phase A's remaining operational integration and the exact V142 Phase B packaging. Preserve all 142 migrations, never replace the working repo with this older development baseline, never expose real credentials or school records in logs, and keep production activation subject to adult administrator approval. Phase C can prepare acceptance procedures, but all five formal release gates remain unverified until actual evidence.
