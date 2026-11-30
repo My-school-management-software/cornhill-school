@@ -1,0 +1,106 @@
+name: CHS Phase B native packages (private validation only)
+on:
+  push:
+    branches: [feat/chs-software-001-pilot-client-20261130]
+    paths:
+      - 'native/cornhill-shell/**'
+      - 'installer-integration/**'
+      - '.github/workflows/chs-phase-b-package-validation.yml'
+permissions:
+  contents: read
+concurrency:
+  group: chs-phase-b-validation
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test native/cornhill-shell/test/*.test.mjs installer-integration/*.test.mjs
+      - uses: dtolnay/rust-toolchain@stable
+      - run: choco install nsis --no-progress -y
+      - run: cargo install tauri-cli --version "^2" --locked
+      - name: Separate private validation identity
+        working-directory: native/cornhill-shell
+        run: node scripts/phase-b-validation-config.mjs
+      - name: Build validation installer
+        working-directory: native/cornhill-shell
+        run: |
+          cargo tauri icon ../../assets/cornhill-school-pwa-512.svg --output src-tauri/icons
+          cargo tauri build --bundles nsis --no-sign
+      - name: Collect exact unsigned test installer and checksum
+        shell: pwsh
+        run: |
+          $out=Join-Path $env:RUNNER_TEMP 'chs-phase-b-win'
+          New-Item -ItemType Directory -Path $out | Out-Null
+          $items=@(Get-ChildItem native/cornhill-shell/src-tauri/target/release/bundle/nsis -Filter *.exe -File)
+          if($items.Count -ne 1){throw 'Expected exactly one validation installer'}
+          $i=$items[0]
+          if((Get-AuthenticodeSignature -LiteralPath $i.FullName).Status -ne 'NotSigned'){throw 'Unexpected signature state'}
+          Copy-Item -LiteralPath $i.FullName -Destination (Join-Path $out 'validation-setup.exe')
+          $hash=(Get-FileHash (Join-Path $out 'validation-setup.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  validation-setup.exe" | Set-Content (Join-Path $out 'SHA256SUMS.txt') -Encoding ascii
+          'PRIVATE TEST ONLY; unsigned, locked, no production access. Do not distribute or bypass Windows security.' | Set-Content (Join-Path $out 'README.txt')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CHS-PHASE-B-WINDOWS-UNSIGNED-NOT-RELEASE
+          path: ${{ runner.temp }}/chs-phase-b-win
+          retention-days: 7
+          if-no-files-found: error
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test native/cornhill-shell/test/*.test.mjs installer-integration/*.test.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Use existing Android SDK
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdk" ]; then sdk="$(command -v sdkmanager)"; fi
+          "$sdk" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - run: cargo install tauri-cli --version "^2" --locked
+      - name: Separate validation identity
+        working-directory: native/cornhill-shell
+        run: node scripts/phase-b-validation-config.mjs
+      - name: Compile private debug APK
+        working-directory: native/cornhill-shell
+        run: |
+          cargo tauri icon ../../assets/cornhill-school-pwa-512.svg --output src-tauri/icons
+          cargo tauri android init --ci
+          cargo tauri android build --debug --apk --target aarch64 --ci
+      - name: Collect APK and validate signature, package identity and checksum
+        working-directory: native/cornhill-shell
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/chs-phase-b-android"
+          mkdir "$out"
+          mapfile -t files < <(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk')
+          test "${#files[@]}" -eq 1
+          cp "${files[0]}" "$out/validation.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$out/validation.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$out/validation.apk" | grep -F "package: name='ug.co.cornhill.school.validation'"
+          cd "$out"
+          sha256sum validation.apk > SHA256SUMS.txt
+          printf '%s\n' 'PRIVATE TEST ONLY; debug signing, no production access, no school data.' > README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CHS-PHASE-B-ANDROID-DEBUG-NOT-RELEASE
+          path: ${{ runner.temp }}/chs-phase-b-android
+          retention-days: 7
+          if-no-files-found: error
