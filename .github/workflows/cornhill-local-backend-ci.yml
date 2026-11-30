@@ -140,6 +140,9 @@ jobs:
       - name: Rehearse reviewed mark batches and authoritative journal in disposable database
         run: node release-candidates/academic-journal/verify.mjs
 
+      - name: Phase C real HTTPS authentication with isolated PostgreSQL 17 and Argon2
+        run: node release-candidates/phase-c/auth-postgres-https.mjs
+
       - name: Rehearse existing V142 journal compatibility without replacing installed migrations
         run: node release-candidates/v142-bridge/verify.mjs
 
