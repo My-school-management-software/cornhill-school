@@ -1,4 +1,4 @@
-name: CORNHILL local backend checks
+name: CHS-SOFTWARE-001 local backend checks
 
 on:
   push:
@@ -8,6 +8,7 @@ on:
       - feat/cornhill-integration-batch-20261115
       - feat/cornhill-v50-annual-fee-income-groups-20261128
       - feat/cornhill-v70-register-guardian-pin-self-service-20261128
+      - feat/chs-software-001-pilot-client-20261130
   pull_request:
     branches:
       - main
@@ -52,7 +53,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Install local backend dependencies
         run: npm install --no-audit --no-fund
@@ -148,7 +149,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Install local backend dependencies
         run: npm install --no-audit --no-fund
