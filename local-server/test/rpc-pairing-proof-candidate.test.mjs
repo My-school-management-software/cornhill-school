@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {generateKeyPairSync,randomUUID,sign} from 'node:crypto';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createRpcPairingProofCandidate,pairingProofBytes} from '../src/sync/rpc-pairing-proof-candidate.mjs';
+test('approved device must prove possession for same verified cloud sessions; proof survives restart but cannot replay',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'chs-proof-')),filename=join(dir,'proof.sqlite'),deviceId=randomUUID(),staffId=randomUUID(),pair=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),other=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+ let now=Date.now(),approved=true;
+ const session={verified:true,staffId,deviceUser:randomUUID(),deviceSession:randomUUID(),mainUser:randomUUID(),mainSession:randomUUID(),expiresAt:now+600000};
+ const opts={filename,syntheticOnly:true,clock:()=>now,resolveApprovedDevice:async()=>({deviceId,staffId,deviceApproved:approved,active:approved,scope:'academic-marks',publicKey:pair.publicKey.export({type:'spki',format:'der'}).toString('base64url')}),verifyBoundSessions:async()=>session};
+ let broker=createRpcPairingProofCandidate(opts);t.after(()=>{broker?.close();rmSync(dir,{recursive:true,force:true})});
+ const c=await broker.begin({deviceId});
+ const sig=k=>sign('sha256',pairingProofBytes(c),{key:k,dsaEncoding:'ieee-p1363'}).toString('base64url');
+ await assert.rejects(broker.complete({id:c.id,signature:sig(other.privateKey)}));
+ const original=session.deviceSession;session.deviceSession=randomUUID();await assert.rejects(broker.complete({id:c.id,signature:sig(pair.privateKey)}));session.deviceSession=original;
+ approved=false;await assert.rejects(broker.complete({id:c.id,signature:sig(pair.privateKey)}));approved=true;
+ broker.close();broker=undefined;broker=createRpcPairingProofCandidate(opts);
+ const r=await broker.complete({id:c.id,signature:sig(pair.privateKey)});assert.equal(r.state,'PROOF_VERIFIED');assert.equal(r.cloudProvisioned,false);assert.equal(r.productionSyncEnabled,false);
+ await assert.rejects(broker.complete({id:c.id,signature:sig(pair.privateKey)}));
+ const expired=await broker.begin({deviceId});now+=120001;await assert.rejects(broker.complete({id:expired.id,signature:sign('sha256',pairingProofBytes(expired),{key:pair.privateKey,dsaEncoding:'ieee-p1363'}).toString('base64url')}));
+});
