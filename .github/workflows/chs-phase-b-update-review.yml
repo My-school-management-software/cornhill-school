@@ -1,0 +1,22 @@
+name: CHS Phase B update and rollback review
+on:
+  push:
+    branches: [feat/chs-software-001-pilot-client-20261130]
+    paths:
+      - 'release-candidates/phase-b/**'
+      - '.github/workflows/chs-phase-b-update-review.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test release-candidates/phase-b/*.test.mjs installer-integration/*.test.mjs
