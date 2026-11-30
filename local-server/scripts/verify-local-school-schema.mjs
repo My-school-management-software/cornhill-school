@@ -1,6 +1,8 @@
 import { readLocalDatabaseConfig } from "../src/db/config.mjs";
 import { createPostgresAdmissionsRepository } from "../src/db/admissions-repositories.mjs";
 
+import { createGuardianProjectionAccessReader } from "../src/db/guardian-projection-access-reader.mjs";
+
 const { Pool } = await import("pg");
 const pool = new Pool(readLocalDatabaseConfig());
 
@@ -600,6 +602,43 @@ try {
     const staff = await client.query(
       "INSERT INTO cornhill_auth.staff_accounts (username, username_normalized, password_hash, account_status) VALUES ('ci-finance', 'ci-finance', '$argon2id$ci-test', 'active') RETURNING id"
     );
+    // Real database guardian projection check: isolated CI only, no persistent records.
+    if (process.env.CORNHILL_DB_TARGET === "isolated-test") {
+      await client.query("SAVEPOINT guardian_projection_ci");
+      const g = (await client.query(
+        "INSERT INTO cornhill_auth.guardian_accounts (guardian_name,phone_e164,pin_hash,account_status) VALUES ('CI Projection Guardian','+256700000001','$argon2id$ci-test','active') RETURNING id"
+      )).rows[0].id;
+      const learner = first.rows[0].id;
+      await client.query(
+        "INSERT INTO cornhill_auth.guardian_learner_access (guardian_account_id,learner_id,access_status,approved_by_staff_id,approved_at) VALUES ($1,$2,'approved',$3,now())",
+        [g,learner,staff.rows[0].id]
+      );
+      const read = createGuardianProjectionAccessReader(client);
+      const underRuntime = async (id, learnerId) => {
+        await client.query("SET LOCAL ROLE cornhill_auth_runtime");
+        try { return await read(id,learnerId); }
+        finally { await client.query("RESET ROLE"); }
+      };
+      const initial = await underRuntime(g,learner);
+      assert(initial?.approved === true && initial.guardianId === g && initial.learnerId === learner,
+        "Runtime guardian projection must accept the approved active registered guardian.");
+      assert(await underRuntime(g,second.rows[0].id) === null,
+        "Runtime guardian projection must refuse an unrelated learner.");
+      await client.query("UPDATE cornhill_school.guardian_contacts SET is_active=false WHERE id=$1",[guardian.rows[0].id]);
+      assert(await underRuntime(g,learner) === null,
+        "Runtime guardian projection must refuse a removed contact.");
+      await client.query("UPDATE cornhill_school.guardian_contacts SET is_active=true WHERE id=$1",[guardian.rows[0].id]);
+      await client.query("UPDATE cornhill_auth.guardian_accounts SET account_status='disabled' WHERE id=$1",[g]);
+      assert(await underRuntime(g,learner) === null,
+        "Runtime guardian projection must refuse a disabled guardian.");
+      await client.query("UPDATE cornhill_auth.guardian_accounts SET account_status='active' WHERE id=$1",[g]);
+      await client.query("UPDATE cornhill_auth.guardian_learner_access SET access_status='revoked',revoked_at=now() WHERE guardian_account_id=$1 AND learner_id=$2",[g,learner]);
+      assert(await underRuntime(g,learner) === null,
+        "Runtime guardian projection must refuse revoked approval.");
+      await client.query("ROLLBACK TO SAVEPOINT guardian_projection_ci");
+      await client.query("RELEASE SAVEPOINT guardian_projection_ci");
+      console.log("CHS-SOFTWARE-001 guardian access reader: real PostgreSQL runtime-role scope checks passed; fixtures rolled back.");
+    }
     const academicStaff = await client.query(
       "INSERT INTO cornhill_auth.staff_accounts (username, username_normalized, password_hash, account_status) VALUES ('ci-academic-approver', 'ci-academic-approver', '$argon2id$ci-test', 'active') RETURNING id"
     );
