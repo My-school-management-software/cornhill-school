@@ -1,0 +1,47 @@
+// Called only by the isolated PostgreSQL CI workflow after local migrations.
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import pg from 'pg';
+import {readLocalDatabaseConfig,readIsolatedTestDatabaseTarget} from '../../src/db/config.mjs';
+import {operationDigest} from '../../src/sync/authoritative-receipt.mjs';
+import {createIsolatedAcademicJournal} from './journal.mjs';
+const target=readIsolatedTestDatabaseTarget();
+if(!target||process.env.CI!=='true')throw Error('Disposable CI only');
+const pool=new pg.Pool(readLocalDatabaseConfig());
+try{
+ const identity=(await pool.query("SELECT current_database() AS db,current_setting('port')::int AS port,current_setting('data_directory') AS dir,(SELECT system_identifier::text FROM pg_control_system()) AS system, to_regnamespace('chs_academic_review') IS NULL AS clean")).rows[0];
+ assert.deepEqual(identity,{db:target.database,port:target.serverPort,dir:target.dataDirectory,system:target.systemIdentifier,clean:true});
+ await pool.query(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
+ const one=async(sql,args=[]) => (await pool.query(sql,args)).rows[0].id;
+ const staffId=await one("INSERT INTO cornhill_auth.staff_accounts(username,username_normalized,password_hash,account_status) VALUES('ci-sync-teacher','ci-sync-teacher','$argon2id$ci-test','active') RETURNING id");
+ const classId=await one("SELECT id FROM cornhill_school.classes WHERE class_code='P1'");
+ const subjectId=await one("SELECT subject_id AS id FROM cornhill_school.class_subjects WHERE class_id=$1 AND is_active=true LIMIT 1",[classId]);
+ const learnerId=await one("INSERT INTO cornhill_school.learners(first_name,last_name,gender,class_id,admission_date,admission_year) VALUES('CI','SyncSynthetic','Female',$1,'2090-01-01',2090) RETURNING id",[classId]);
+ await pool.query("INSERT INTO cornhill_school.enrolment_periods(learner_id,class_id,admission_date) VALUES($1,$2,'2090-01-01')",[learnerId,classId]);
+ await pool.query("INSERT INTO cornhill_auth.staff_role_assignments(staff_account_id,role_code,assigned_by) VALUES($1,'teacher',$1)",[staffId]);
+ await pool.query("INSERT INTO cornhill_auth.staff_role_permissions(role_code,permission_code,granted_by_staff_id) VALUES('teacher','academics.marks_enter',$1) ON CONFLICT DO NOTHING",[staffId]);
+ await pool.query("INSERT INTO cornhill_auth.staff_class_assignments(staff_account_id,class_id,assignment_type,assigned_by_staff_id) VALUES($1,$2,'class_teacher',$1)",[staffId,classId]);
+ const year=await one("INSERT INTO cornhill_school.academic_years(year_label,starts_on,ends_on,status) VALUES('2090','2090-01-01','2090-12-31','Active') RETURNING id");
+ const term=await one("INSERT INTO cornhill_school.academic_terms(academic_year_id,term_number,term_name,starts_on,ends_on,status) VALUES($1,1,'Term 1','2090-01-01','2090-04-30','Active') RETURNING id",[year]);
+ const assessmentId=await one("INSERT INTO cornhill_school.assessments(academic_term_id,class_id,assessment_name,assessment_type,assessment_date,max_score,status,created_by_staff_id) VALUES($1,$2,'CI Sync','End of Term','2090-04-15',100,'Open',$3) RETURNING id",[term,classId,staffId]);
+ const journal=createIsolatedAcademicJournal({pool,expectedDatabase:target.database,syntheticOnly:true});
+ const mark={learnerId,subjectId,score:81,comment:null,expectedScore:null,expectedComment:null};
+ const body={batchId:randomUUID(),assessmentId,classId,proposals:[mark]},bytes=Buffer.from(JSON.stringify(body));
+ const input={staffId,body,operationId:body.batchId,operationDigest:operationDigest(bytes)};
+ assert.equal((await journal.readConfirmedJournal(input)).confirmed,false);
+ await assert.rejects(journal.applyReviewed({staffId,bytes}));
+ const first=await journal.applyReviewed({staffId,bytes,reviewed:true});assert.equal(first.confirmed,true);
+ assert.deepEqual(await journal.readConfirmedJournal(input),first);
+ assert.deepEqual(await journal.applyReviewed({staffId,bytes,reviewed:true}),first);
+ const modified=Buffer.from(JSON.stringify({...body,proposals:[{...mark,score:82}]}));await assert.rejects(journal.applyReviewed({staffId,bytes:modified,reviewed:true}));
+ const conflict=Buffer.from(JSON.stringify({...body,batchId:randomUUID(),proposals:[{...mark,score:83}]}));await assert.rejects(journal.applyReviewed({staffId,bytes:conflict,reviewed:true}));
+ const rollbackBody={...body,batchId:randomUUID(),proposals:[{...mark,score:84,expectedScore:81},{...mark,learnerId:randomUUID(),score:85}]};
+ await assert.rejects(journal.applyReviewed({staffId,bytes:Buffer.from(JSON.stringify(rollbackBody)),reviewed:true}));
+ assert.equal(Number((await pool.query('SELECT score FROM cornhill_school.learner_marks WHERE assessment_id=$1 AND learner_id=$2 AND subject_id=$3',[assessmentId,learnerId,subjectId])).rows[0].score),81);
+ assert.equal((await pool.query('SELECT count(*)::int AS n FROM chs_academic_review.journal')).rows[0].n,1);
+ await pool.query("UPDATE cornhill_auth.staff_accounts SET account_status='disabled' WHERE id=$1",[staffId]);
+ await assert.rejects(journal.readConfirmedJournal(input));
+ await assert.rejects(pool.query('DELETE FROM chs_academic_review.journal'),{code:'42501'});
+ console.log('CHS_ACADEMIC_JOURNAL_ISOLATED_PASS: atomic mark and journal, exact replay, stale conflict, rollback, disabled staff and immutable journal');
+}finally{await pool.end()}

@@ -1,10 +1,10 @@
-// Installer-center review status. Never publish validation packages as production downloads.
+// Installer-center status. Evidence is rehearsal-only; never advertise validation packages as releases.
 export const completionTracks=Object.freeze([
- Object.freeze({id:'main-database',status:'reconciliation-candidate',remaining:'transactional main writer, real current-permission checks'}),
- Object.freeze({id:'relay',status:'isolated-https-postgres-tested',remaining:'authorized provider, production deployment and retention'}),
- Object.freeze({id:'native',status:'validation-builds-only',remaining:'platform key storage, actual client integration and signatures'}),
- Object.freeze({id:'guardian',status:'read-projection-candidate',remaining:'public authentication, scoped read service and approval'}),
+ Object.freeze({id:'main-database',status:'isolated-backend-and-restore-tested',remaining:'reviewed transactional writer acceptance on exact working source; no production writes'}),
+ Object.freeze({id:'relay',status:'32-device-isolated-roundtrip-passed',remaining:'hosted endpoint acceptance, retention and production provisioning'}),
+ Object.freeze({id:'native',status:'windows-android-validation-artifacts-built',remaining:'native synchronization integration, protected keys, production signatures'}),
+ Object.freeze({id:'guardian',status:'postgresql-runtime-scope-tested',remaining:'public authentication and approved cloud publication'}),
  Object.freeze({id:'installer-updates',status:'release-locked',remaining:'signed artifacts, pinned native updater and rollback acceptance'}),
- Object.freeze({id:'acceptance',status:'pending',remaining:'real devices, school workflows and five formal gates'})
+ Object.freeze({id:'acceptance',status:'pending',remaining:'real devices, actual school workflows and five formal gates'})
 ]);
 export function consolidatedReleaseStatus(){return Object.freeze({product:'CHS-SOFTWARE-001',tracks:completionTracks,releaseAvailable:false,automaticUpdatesEnabled:false,windowsUrl:null,androidUrl:null,formalGatesPassed:0})}

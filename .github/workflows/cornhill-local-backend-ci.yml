@@ -137,6 +137,9 @@ jobs:
       - name: Verify backup and restore against a second isolated database
         run: node scripts/verify-isolated-postgres-backup-restore.mjs
 
+      - name: Rehearse reviewed mark batches and authoritative journal in disposable database
+        run: node release-candidates/academic-journal/verify.mjs
+
   windows-unit:
     runs-on: windows-latest
     defaults:

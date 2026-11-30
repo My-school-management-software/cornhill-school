@@ -34,6 +34,12 @@ export function createPilotRelayClient({pilotOrigin,mailbox,actor,side,signingKe
   })()]);}catch{fail()}finally{clearTimeout(timer);ctl.abort()}
  }
  return Object.freeze({
+  async listMailboxes(){
+   if(side!=='main')fail();
+   const r=await command('listMailboxes',{});
+   if(!exact(r,['state','mailboxes'])||r.state!=='MAILBOXES'||!Array.isArray(r.mailboxes)||r.mailboxes.length>64||r.mailboxes.some(x=>!safeId(x))||new Set(r.mailboxes).size!==r.mailboxes.length)fail();
+   return Object.freeze([...r.mailboxes]);
+  },
   async upload(envelope){
    envelopeDigest(envelope,mailbox,outgoing);
    const r=await command('send',{mailbox,envelope});
