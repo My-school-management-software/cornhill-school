@@ -18,11 +18,11 @@ function decode(bytes){
  }
  return {body,digest};
 }
-export function createIsolatedAcademicJournal({pool,expectedDatabase,syntheticOnly=false}={}){
- if(syntheticOnly!==true||typeof pool?.connect!=='function'||!/^cornhill_isolated_test_[a-f0-9]{32}$/.test(expectedDatabase??''))deny();
+export function createIsolatedAcademicJournal({pool,expectedTarget,syntheticOnly=false}={}){
+ if(syntheticOnly!==true||typeof pool?.connect!=='function'||!/^cornhill_isolated_test_[a-f0-9]{32}$/.test(expectedTarget?.database??'')||!/^\d{10,20}$/.test(expectedTarget?.systemIdentifier??'')||typeof expectedTarget?.dataDirectory!=='string'||!Number.isInteger(expectedTarget?.serverPort))deny();
  async function checked(client){
-  const r=await client.query("SELECT current_database() AS db, current_setting('server_version_num')::int AS version, inet_server_addr()::text AS host");
-  if(r.rows[0]?.db!==expectedDatabase||Math.floor(r.rows[0]?.version/10000)!==17||r.rows[0]?.host!=='127.0.0.1/32'&&r.rows[0]?.host!=='127.0.0.1')deny();
+  const r=await client.query("SELECT current_database() AS db, current_setting('server_version_num')::int AS version, current_setting('port')::int AS port, current_setting('data_directory') AS dir, (SELECT system_identifier::text FROM pg_control_system()) AS system");
+  if(r.rows[0]?.db!==expectedTarget.database||Math.floor(r.rows[0]?.version/10000)!==17||r.rows[0]?.port!==expectedTarget.serverPort||r.rows[0]?.dir!==expectedTarget.dataDirectory||r.rows[0]?.system!==expectedTarget.systemIdentifier)deny();
  }
  async function permitted(c,staffId,classId){
   const r=await c.query(`SELECT EXISTS(SELECT 1 FROM cornhill_auth.staff_accounts s
