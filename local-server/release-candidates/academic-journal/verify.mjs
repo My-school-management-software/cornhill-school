@@ -14,7 +14,8 @@ import {createPilotMainCycle,createPilotReceiptStore} from '../../src/sync/pilot
 import {createPilotDeviceCycle} from '../../src/sync/pilot-device-cycle.mjs';
 import {createPilotMainSupervisor} from '../../src/sync/pilot-main-supervisor.mjs';
 import {createDurableOutbox} from '../../src/sync/durable-outbox.mjs';
-import {sealMailboxMessage,openMailboxMessage} from '../../src/sync/outbound-mailbox-envelope.mjs';
+import {openMailboxMessage} from '../../src/sync/outbound-mailbox-envelope.mjs';
+import {importMailboxKey,sealNative,openNative,verifyNativeReceipt} from '../../../native/cornhill-shell/connection/sync-crypto.mjs';
 const target=readIsolatedTestDatabaseTarget();
 if(!target||process.env.CI!=='true')throw Error('Disposable CI only');
 const pool=new pg.Pool(readLocalDatabaseConfig());
@@ -74,7 +75,9 @@ try{
   receiptStore=createPilotReceiptStore({filename:':memory:',syntheticOnly:true});
   const nextBody={...body,batchId:randomUUID(),proposals:[{...mark,score:87,expectedScore:81}]};
   const nextBytes=Buffer.from(JSON.stringify(nextBody));
-  const envelope=sealMailboxMessage({mailbox,direction:'to-main',payload:nextBytes,key:upKey,messageId:nextBody.batchId});
+  const nativeUp=await importMailboxKey(upKey),nativeDown=await importMailboxKey(downKey);
+  const nativeSigner=await crypto.subtle.importKey('spki',signer.publicKey.export({type:'spki',format:'der'}),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+  const envelope=await sealNative({mailbox,direction:'to-main',payload:nextBytes,key:nativeUp,messageId:nextBody.batchId});
   queue.enqueue(envelope);
   const device=createPilotDeviceCycle({queue,client:deviceClient,mailbox,downKey,syntheticOnly:true});
   const main=createPilotMainCycle({client:mainClient,receiptStore,mailbox,upKey,downKey,mainSigningKey:signer.privateKey,syntheticOnly:true,authorizeMailbox:async id=>id===mailbox?{active:true,deviceApproved:true,scope:'academic-marks',staffId}:null,readConfirmedJournal:journal.readConfirmedJournal});
@@ -91,12 +94,18 @@ try{
   finally{opened.payload.fill(0)}
   assert.equal(await getScore(),87);
   assert.equal((await supervisor.run()).state,'COMPLETE');
+  const responses=await deviceClient.poll();assert.equal(responses.length,1);
+  const response=await deviceClient.receive(responses[0]);
+  const nativePlain=await openNative(response.envelope,{mailbox,direction:'to-device',key:nativeDown});
+  try{const nativeProof=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(nativePlain));
+   assert.equal((await verifyNativeReceipt(nativeProof,{mainKey:nativeSigner,mailbox,operationId:nextBody.batchId,payload:nextBytes,submittedAt:envelope.header.createdAt})).authoritativeCommitConfirmed,true);
+  }finally{nativePlain.fill(0)}
   const result=await device.run();assert.equal(result.confirmedReceipts,1);assert.equal(result.acknowledged,1);
   assert.equal(queue.pending().length,0);
   assert.equal(queue.enqueue(envelope).authoritativeCommitConfirmed,true);
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM chs_academic_review.journal')).rows[0].n,2);
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM chs_relay_candidate.messages WHERE ack=1')).rows[0].n,2);
-  console.log('CHS_REVIEWED_MARK_END_TO_END_PASS: actual PostgreSQL mark commit, journal, signed relay and durable device confirmation; synthetic CI only');
+  console.log('CHS_NATIVE_MARK_END_TO_END_PASS: native WebCrypto format, actual PostgreSQL mark commit, journal, signed relay and durable device confirmation; synthetic CI only');
  }finally{queue?.close();receiptStore?.close();await relayPool.end()}
  await pool.query("UPDATE cornhill_auth.staff_accounts SET account_status='disabled' WHERE id=$1",[staffId]);
  await assert.rejects(journal.readConfirmedJournal(input));
