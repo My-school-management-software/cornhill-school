@@ -1,0 +1,37 @@
+name: CHS-SOFTWARE-001 signed relay full roundtrip rehearsal
+on:
+  push:
+    branches: [feat/chs-software-001-pilot-client-20261130]
+    paths:
+      - 'local-server/release-candidates/signed-relay/**'
+      - '.github/workflows/chs-signed-relay-roundtrip.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: rehearsal
+          POSTGRES_PASSWORD: ci-signed-relay-only
+          POSTGRES_DB: chs_signed_relay_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rehearsal -d chs_signed_relay_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+        working-directory: local-server
+      - env:
+          CHS_SIGNED_RELAY_CI: '1'
+        run: node --test local-server/release-candidates/signed-relay/roundtrip.test.mjs
