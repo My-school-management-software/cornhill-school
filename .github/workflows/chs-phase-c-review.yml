@@ -20,3 +20,6 @@ jobs:
         with:
           node-version: '24'
       - run: node --test release-candidates/phase-c/*.test.mjs local-server/test/full-school-readiness.test.mjs
+      - name: Real loopback HTTPS and bounded 32-client rehearsal
+        if: runner.os == 'Linux'
+        run: node --test release-candidates/phase-c/https-runtime-rehearsal.mjs
