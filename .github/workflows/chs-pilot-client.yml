@@ -6,6 +6,8 @@ on:
     paths:
       - 'local-server/src/sync/pilot-relay-client.mjs'
       - 'local-server/test/pilot-relay-client.test.mjs'
+      - 'local-server/src/sync/pilot-device-cycle.mjs'
+      - 'local-server/test/pilot-device-cycle.test.mjs'
       - '.github/workflows/chs-pilot-client.yml'
 permissions:
   contents: read
@@ -22,4 +24,5 @@ jobs:
         with:
           node-version: '24'
       - run: node --check local-server/src/sync/pilot-relay-client.mjs
-      - run: node --test local-server/test/pilot-relay-client.test.mjs
+      - run: node --check local-server/src/sync/pilot-device-cycle.mjs
+      - run: node --test local-server/test/pilot-relay-client.test.mjs local-server/test/pilot-device-cycle.test.mjs local-server/test/consolidated-sync-review.test.mjs local-server/test/durable-outbox.test.mjs
