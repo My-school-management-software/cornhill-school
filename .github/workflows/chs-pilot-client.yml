@@ -1,0 +1,25 @@
+name: CHS-SOFTWARE-001 synthetic pilot client checks
+on:
+  push:
+    branches:
+      - feat/chs-software-001-pilot-client-20261130
+    paths:
+      - 'local-server/src/sync/pilot-relay-client.mjs'
+      - 'local-server/test/pilot-relay-client.test.mjs'
+      - '.github/workflows/chs-pilot-client.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-client:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check local-server/src/sync/pilot-relay-client.mjs
+      - run: node --test local-server/test/pilot-relay-client.test.mjs
