@@ -1,0 +1,16 @@
+{
+  "port": 54942,
+  "filename": "/var/lib/cornhill-synthetic-relay/mailboxes.sqlite",
+  "adminId": "<synthetic-relay-admin-uuidv4>",
+  "adminPublic": "<base64url-ed25519-spki>",
+  "mainId": "<synthetic-authority-uuidv4>",
+  "mainPublic": "<different-base64url-ed25519-spki>",
+  "certificatePath": "/etc/cornhill-synthetic-relay/fullchain.pem",
+  "keyPath": "/etc/cornhill-synthetic-relay/tls-key.pem",
+  "externalOrigin": "https://chs-relay.example.test",
+  "gatewayAuth": {
+    "issuer": "https://chs-issuer.example.test/",
+    "audience": "chs-phase-a-relay",
+    "publicKey": "<base64url-p256-spki>"
+  }
+}

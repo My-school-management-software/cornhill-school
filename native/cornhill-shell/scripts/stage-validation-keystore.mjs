@@ -1,0 +1,71 @@
+import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export async function stageAndroidKeystore({nativeRoot,contracts,approval}){
+  if(approval!=="REVIEWED_SYNTHETIC_ONLY")throw Error("Android validation staging requires the synthetic-only profile.");
+  const override=JSON.parse(await readFile(join(nativeRoot,"src-tauri","tauri.validation.conf.json"),"utf8"));
+  if(override.identifier!=="ug.co.cornhill.school.validation"||override.app?.security?.capabilities?.length!==0)
+    throw Error("Incorrect Android validation application identity.");
+  const destination=new URL(override.app?.windows?.[0]?.url);
+  if(destination.protocol!=="https:"||destination.username||destination.password||destination.port||
+     !destination.hostname.startsWith("chs-validation.")||destination.pathname!=="/app"||destination.search||destination.hash)
+    throw Error("Incorrect Android validation authority.");
+  const app=join(nativeRoot,"src-tauri","gen","android","app");
+  const java=join(app,"src","main","java");
+  const actors=[];
+  async function find(folder){
+    for(const entry of await readdir(folder,{withFileTypes:true})){
+      const path=join(folder,entry.name);
+      if(entry.isDirectory())await find(path);
+      else if(entry.isFile()&&entry.name==="MainActivity.kt")actors.push(path);
+    }
+  }
+  await find(java);
+  if(actors.length!==1||!/^package ug\.co\.cornhill\.school\.validation\s*$/m.test(await readFile(actors[0],"utf8")))
+    throw Error("Android native project was not initialized with its separate validation identity.");
+  const target=join(java,"ug","org","cornhill","connectivity");
+  await mkdir(target,{recursive:true});
+  const names=["PhaseADeviceKeys.kt","PhaseARegistrationState.kt","PhaseARelaySigner.kt","PhaseACredentialVault.kt","PhaseAAndroidClient.kt","PhaseAAndroidBridge.kt"];
+  for(const name of names)await copyFile(join(contracts,name),join(target,name));
+  const mainActivity=actors[0];
+  const source=await readFile(mainActivity,"utf8");
+  if(!source.includes("private var phaseAValidationBridge")){
+    const header=/class\s+MainActivity\s*:\s*TauriActivity\(\)\s*\{/;
+    if(!header.test(source)||/override fun (?:onWebViewCreate|onDestroy)\(/.test(source))
+      throw Error("Unexpected Tauri activity template. Review the validation bridge attachment.");
+    const bridge=[
+      "",
+      "  private var phaseAValidationBridge: ug.org.cornhill.connectivity.PhaseAAndroidBridge? = null",
+      "  override fun onWebViewCreate(webView: android.webkit.WebView) {",
+      "    super.onWebViewCreate(webView)",
+      "    phaseAValidationBridge?.close()",
+      "    phaseAValidationBridge = ug.org.cornhill.connectivity.PhaseAAndroidBridge(this, "+JSON.stringify(destination.origin)+").also { it.attach(webView) }",
+      "  }",
+      "  override fun onDestroy() {",
+      "    phaseAValidationBridge?.close()",
+      "    super.onDestroy()",
+      "  }",
+      ""
+    ].join("\n");
+    await writeFile(mainActivity,source.replace(header,match=>match+bridge));
+  } else if(!source.includes(JSON.stringify(destination.origin))) {
+    throw Error("Android validation origin changed. Regenerate the isolated Android project.");
+  }
+  const gradle=join(app,"build.gradle.kts");
+  const build=await readFile(gradle,"utf8");
+  if(!build.includes('implementation("androidx.webkit:webkit:1.12.1")')){
+    if(!/^dependencies\s*\{/m.test(build))throw Error("Unexpected Android Gradle template.");
+    await writeFile(gradle,build.replace(/^dependencies\s*\{/m,
+      match=>match+'\n    implementation("androidx.webkit:webkit:1.12.1")'));
+  }
+  return names.length;
+}
+
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  const dir=dirname(fileURLToPath(import.meta.url));
+  stageAndroidKeystore({nativeRoot:resolve(dir,".."),contracts:resolve(dir,"../../../local-server/docs/phase-a"),
+    approval:process.env.CORNHILL_SYNTHETIC_AUTHORITY})
+    .then(count=>console.log("Staged "+count+" Android Keystore contract files for the synthetic build."))
+    .catch(()=>{console.error("Android validation source staging stopped.");process.exitCode=1;});
+}

@@ -1,0 +1,19 @@
+[package]
+name = "chs-software-001-shell"
+version = "1.0.0"
+description = "CHS-SOFTWARE-001 CORNHILL Nursery and Primary School native application shell"
+authors = ["CORNHILL Nursery and Primary School"]
+edition = "2021"
+
+[lib]
+name = "cornhill_school_shell_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[features]
+phase-ab-validation = []
