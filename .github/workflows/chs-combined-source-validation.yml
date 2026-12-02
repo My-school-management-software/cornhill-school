@@ -1,0 +1,120 @@
+name: CHS-001 connected synthetic validation
+on:
+  push:
+    branches: [codex/chs-001-cloudflare-validation]
+
+permissions:
+  contents: read
+
+jobs:
+  linux-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: local-server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run combined release verification and POSIX credential checks
+        run: node --test
+
+  android-validation:
+    name: Android ARM64 debug validation APK (NO RELEASE SECRETS)
+    needs: linux-regression
+    env:
+      CORNHILL_SYNTHETIC_AUTHORITY: REVIEWED_SYNTHETIC_ONLY
+      CORNHILL_VALIDATION_RELAY_ORIGIN: https://chs-relay.info-cornhillnurandprisch2026.workers.dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout CORNHILL
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018"
+
+      - name: Set the NDK location
+        run: |
+          test -f "$ANDROID_HOME/ndk/27.2.12479018/source.properties"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Install Rust Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Test validation identity configuration
+        working-directory: native/cornhill-shell
+        run: node --test test/*.test.mjs
+
+      - name: Generate native icons
+        working-directory: native/cornhill-shell
+        run: cargo tauri icon ../../assets/cornhill-school-pwa-512.svg --output src-tauri/icons
+
+      - name: Create reviewed synthetic validation profile
+        working-directory: native/cornhill-shell
+        env:
+          VALIDATION_ORIGIN: https://chs-authority.info-cornhillnurandprisch2026.workers.dev
+        run: node scripts/prepare-validation-profile.mjs "$VALIDATION_ORIGIN"
+
+      - name: Initialize Android project
+        working-directory: native/cornhill-shell
+        run: |
+          cargo tauri android init --ci --config src-tauri/tauri.validation.conf.json
+          node scripts/stage-validation-keystore.mjs
+
+      - name: Build synthetic debug APK
+        working-directory: native/cornhill-shell
+        run: cargo tauri android build --config src-tauri/tauri.validation.conf.json --features phase-ab-validation --debug --apk --target aarch64 --ci
+
+      - name: Verify APK identity, signature, architecture and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk_dir="native/cornhill-shell/src-tauri/gen/android/app/build/outputs/apk"
+          out="$RUNNER_TEMP/chs-phase-b-android"
+          mkdir "$out"
+          mapfile -t apks < <(find "$apk_dir" -type f -name '*.apk' -print)
+          test "${#apks[@]}" -eq 1 || { echo "Expected exactly one debug validation APK."; exit 1; }
+          apk="${apks[0]}"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > "$out/APK-SIGNATURE.txt"
+          grep -F "CN=Android Debug" "$out/APK-SIGNATURE.txt" > /dev/null
+          badging="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk")"
+          grep -F "package: name='ug.co.cornhill.school.validation'" <<< "$badging"
+          grep -F "sdkVersion:'24'" <<< "$badging"
+          unzip -Z1 "$apk" | grep '^lib/arm64-v8a/' > /dev/null
+          cp "$apk" "$out/validation.apk"
+          printf '%s\n' "$GITHUB_SHA" > "$out/SOURCE_COMMIT.txt"
+          (cd "$out" && sha256sum validation.apk > SHA256SUMS.txt)
+          printf '%s\n' 'SYNTHETIC TEST ONLY; debug signing; approved Cloudflare validation hostnames; no production access or school data.' > "$out/README.txt"
+
+      - name: Upload synthetic debug validation APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CHS-CONNECTED-ANDROID-DEBUG-VALIDATION
+          path: ${{ runner.temp }}/chs-phase-b-android
+          if-no-files-found: error
+          retention-days: 1
