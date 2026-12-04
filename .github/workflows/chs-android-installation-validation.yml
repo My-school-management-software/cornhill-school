@@ -1,0 +1,57 @@
+name: CHS-001 Android installation validation
+
+on:
+  push:
+    branches: [codex/chs-001-android-installation]
+
+permissions:
+  contents: read
+
+jobs:
+  android-installation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CORNHILL_SYNTHETIC_AUTHORITY: REVIEWED_SYNTHETIC_ONLY
+      CORNHILL_VALIDATION_RELAY_ORIGIN: https://chs-relay.info-cornhillnurandprisch2026.workers.dev
+      VALIDATION_ORIGIN: https://chs-authority.info-cornhillnurandprisch2026.workers.dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-37 build-tools;35.0.0 ndk;27.2.12479018"
+      - name: Set the NDK location
+        run: |
+          test -f "$ANDROID_HOME/ndk/27.2.12479018/source.properties"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+      - name: Install the Tauri 2 CLI
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Attach the existing validation bridge
+        working-directory: native/cornhill-shell
+        run: |
+          cargo tauri icon ../../assets/cornhill-school-pwa-512.svg --output src-tauri/icons
+          node scripts/prepare-validation-profile.mjs "$VALIDATION_ORIGIN"
+          cargo tauri android init --ci --config src-tauri/tauri.validation.conf.json
+          node scripts/stage-validation-keystore.mjs
+          node scripts/require-android-validation-https.mjs
+      - name: Build and verify the three APKs
+        working-directory: native/cornhill-shell
+        run: bash scripts/build-android-installation-apks.sh "$RUNNER_TEMP/chs-android-installation"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CHS-ANDROID-INSTALLATION-VALIDATION
+          path: ${{ runner.temp }}/chs-android-installation
+          if-no-files-found: error
+          retention-days: 1
