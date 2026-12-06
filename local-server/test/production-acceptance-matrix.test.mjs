@@ -46,3 +46,21 @@ test("32 concurrent synthetic queue clients preserve exactly one operation each"
     queue.close();
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("50 and 100 synthetic application clients preserve exactly one operation each",async()=>{
+  for(const clientCount of [50,100]){
+    const root=await mkdtemp(join(tmpdir(),`chs-queue-${clientCount}-`));
+    try{
+      const queue=await createProductionSyncQueue(root,{isolatedTestVerified:true});
+      const results=await Promise.all(Array.from({length:clientCount},async(_,index)=>{
+        const operationId=randomUUID();
+        const payload={client:index,batchId:randomUUID(),source:"synthetic-application-client"};
+        const digest=createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+        return queue.enqueue(operationId,payload,digest);
+      }));
+      assert.equal(results.filter(result=>result==="queued").length,clientCount);
+      assert.equal(queue.status().pending,clientCount);
+      queue.close();
+    }finally{await rm(root,{recursive:true,force:true});}
+  }
+});

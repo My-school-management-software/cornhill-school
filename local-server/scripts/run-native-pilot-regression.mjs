@@ -71,7 +71,7 @@ async function availablePort(name) {
 export async function withPrivatePostgres(name, operation, { removeScratch = false } = {}) {
   const id = randomUUID().replaceAll("-", "");
   // TLS material must remain outside the candidate's source directory.
-  const directory = join(await realpath(tmpdir()), "cornhill-rehearsal-" + id);
+  const directory = join(await realpath(tmpdir()), "synthetic-" + id);
   let server, passwordFile, data, completed, verifiedPid, operationError, ownsDirectory = false;
   let stage = "owner-only directory";
   try {

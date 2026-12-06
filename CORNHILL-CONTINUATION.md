@@ -127,3 +127,10 @@ For the next update apply milestone, supply an administrator-controlled write fr
 - `school_api_parity_incomplete` remains source-level blocker work only where supervised UI/database acceptance is absent; the core route composition is already present.
 - `offline_sync_not_accepted` is not cleared by component tests; physical restart/reconnect/journal acceptance is still required.
 - `multi_device_acceptance_pending` is not cleared by synthetic concurrency; independent real networks and 32 or more devices remain required.
+
+## Milestone 11 • Isolated end-to-end and 32/50/100-client acceptance
+
+- The isolated restored-school workflow rehearsal passed with 142 migrations and synthetic admissions, finance, receipts, reversals, academics, report batches, staff, guardians and archive workflows.
+- The isolated Phase-A rehearsal passed application authority/device/relay/sync/recovery checks: 32 session-isolated clients, 32 cross-class denials, revocation, lost commit reconciliation, exactly-once V35 journal, guardian isolation and synthetic PostgreSQL/SQLite restoration.
+- The initial Phase-A runner failure was caused by an isolated scratch-directory naming assertion. The runner now uses `synthetic-<32-hex>` owner-only scratch directories and the rerun passed.
+- Synthetic 32, 50 and 100 concurrent queue-client tests are being used to separate synthetic load acceptance from physical device acceptance.
