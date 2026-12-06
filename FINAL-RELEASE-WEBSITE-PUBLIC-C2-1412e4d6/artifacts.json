@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "release": "CHS-SOFTWARE-001",
+  "channel": "public",
+  "status": "awaiting-release-approval",
+  "platforms": [
+    {"id": "windows", "applicationId": "ug.org.cornhill.school", "name": "Windows", "format": "EXE", "requirements": "Windows 10/11, x64 (planned support)", "status": "pending", "version": null, "sha256": null, "publisherCertificateSha256": null, "downloadUrl": null},
+    {"id": "android", "applicationId": "ug.co.cornhill.school", "name": "Android", "format": "APK", "requirements": "Android 7.0 or newer, ARM64 and ARM32 (planned support)", "status": "pending", "version": null, "sha256": null, "publisherCertificateSha256": null, "downloadUrl": null}
+  ],
+  "updates": {"status": "pending", "manifestOrigin": "https://cornhill-install-center.vercel.app", "manifestUrl": null}
+}

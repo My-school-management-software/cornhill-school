@@ -9,4 +9,42 @@ Worktree `C:/Users/hp/cornhill-school/local-server/.tmp/chs-001-final-integratio
 - `local-server/scripts/{stage-main-windows-release,review-main-windows-installer,prepare-production-update-manifest}.mjs` stages source, extracts the NSIS payload for review and prepares signed release metadata using a detached administrator signature.
 - `local-server/scripts/{run-native-pilot-regression,verify-isolated-transfer-finance}.mjs` gives the nested synthetic restore procedure a sufficient bounded budget. The first run timed out at 120 seconds. The retry verified all 142 migrations, backup integrity, roles and synthetic history.
 
-Milestone commit identifiers and final artifact hashes are recorded below after verification.
+Windows and recovery engineering milestone commit `7ae931cd3acc42c10dacdf44754331c78627edf7`.
+
+## Milestone 2 • Package verification, release catalogue and handoff
+
+- The isolated build produced `local-server/release/main-0.1.16-review/CORNHILL-0.1.16-Setup.exe` (113,510,513 bytes, SHA-256 `ddb693a4f6d56284307c8e03a15b9e9773ae7172088ac76a5bb43997ca598846`). NSIS was extracted without running Setup. The x64 app, embedded project, 341 backend hashes, 142 migration files, locked dependencies, and production app metadata were verified. Windows reports the installer as unsigned. The build bundles the milestone-1 installer coordinator. None of the real-school installations were updated.
+- `native/cornhill-shell/scripts/{prepare-production-profile.mjs,verify-production-apk.sh}` and the Android job in `.github/workflows/native-packages.yml` prepare the authority and Universal ARM release gates. The validation Android bridge is coupled to verified synthetic health and authorization and cannot currently operate against a permanent production authority. The production workflow stops before signing until the native production device/offline contract is integrated. No production APK was compiled or signed. The existing validation APK remains available for synthetic acceptance.
+- `FINAL-RELEASE-WEBSITE-PUBLIC-C2-1412e4d6/{artifacts.json,site.js}` is the local public catalogue with disabled download controls. The private review report records the actual candidate checksum. The public catalogue keeps metadata and links empty until approval. The 113.5 MB Windows package exceeds Vercel's documented 100 MB Hobby CLI static-source upload limit. Approve a compatible HTTPS artifact host and eligible plan before publishing. The installer site can carry the signed manifest separately.
+- `CORNHILL-PERMANENT-COMPUTER.md` gives recovery, signing, staged-update and target-computer acceptance steps. `local-server/release/main-0.1.16-review/CORNHILL-0.1.16-Private-Migration-Tools.zip` contains the verified R3 companion, read-only candidate evidence and the handoff. SHA-256 `17242aed6f5f83345e7143be98af27e35c72871d6fc245ffb3021c419a8fb137`. School data and recovery keys are kept outside it.
+
+## Recovery timeout comparison
+
+The independent Downloads package `CORNHILL-RECOVERY-STARTUP-RETRY.zip` uses a private file descriptor for `pg_ctl` stdout/stderr, eliminating a Windows inherited-pipe wait, and allows a longer control-process startup window. Its supplied report records eight passing operational steps plus passing unit tests and explicitly leaves actual app sync, automatic application rollback, real-data transfer and production acceptance outside its test.
+
+This worktree already launches the disposable `postgres.exe` with a private file for both output streams and verifies it through `pg_isready`. Its observed failure came later from the nested Node.js backup verifier exceeding 120 seconds, after the disposable cluster was started and migrated. The failure modes are separate. The bounded verifier allowance change passed this project's encrypted restore. The independent rehearsal results were recorded from the supplied report.
+
+## Tests and open gates
+
+- Broad local-server test directory run: 1,769 passed, zero failed, one Windows-inapplicable POSIX skip. After the last change, 13 focused updater and Android tests passed with zero failures or skips. The sets overlap and should not be added together.
+- First package inspection falsely required `chrome_elf.dll`, which the cached Electron distribution lacked. The corrected inspection requires the dependencies present in the reviewed distribution and passed.
+- Windows production signing, the final Android production device contract, APK build/signing, package hosting and publisher/keyring enrollment are pending adult administrator approval and verification.
+- Production update installation still needs real maintenance/queue adapters, a durable journal, a verified rollback package, and a supervised Windows failed-install rehearsal. The isolated coordinator cannot be substituted for that acceptance.
+- MAIN pinned HTTPS returned 200 with nine workspace routes and twelve signed-out API denials. Its five formal release conditions remain open. Physical acceptance of the updated candidates is pending.
+- The intended installer website responded over HTTPS with HTTP 200. The updated catalogue is a local staging copy.
+
+## Exact resume commands
+
+From the existing worktree:
+
+```powershell
+git log -4 --format='%H %s'
+Set-Location -LiteralPath '.\local-server'
+node --test test/production-update-install.test.mjs test/phase-ab-validation-update.test.mjs test/prepare-validation-update.test.mjs
+node --test ../native/cornhill-shell/test/production-profile.test.mjs
+node scripts/check-main-install-health.mjs
+```
+
+To rehearse the encrypted synthetic restore again only when changing its code, run `node scripts/run-native-pilot-regression.mjs restore` from `local-server`. To verify a new signed installer, run `node scripts/review-main-windows-installer.mjs "<setup.exe>" "<7z.exe>" "<new review JSON>" "<approved publisher SHA-256>"`. Generate a new candidate in a fresh reviewed output folder to preserve the versioned evidence already collected. Use the detailed handoff for signing and release acceptance.
+
+For the next update apply milestone, supply an administrator-controlled write freeze covering all staff devices, integrate its queue counts into `installReviewedProductionUpdate`, and use an owner-only durable journal before invoking Windows Setup. The main app currently wires automatic checking and verified staging. The apply coordinator is tested with isolated adapters and requires this production wiring.

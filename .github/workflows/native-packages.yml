@@ -23,7 +23,7 @@ on:
         description: Build the Android release APK (requires Android signing secrets)
         required: true
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
@@ -162,12 +162,25 @@ jobs:
           }
 
   android:
-    name: Android ARM64 APK
-    if: inputs.build_android
+    name: Android Universal ARM release APK
+    if: github.event_name == 'workflow_dispatch' && inputs.build_android
     runs-on: ubuntu-latest
+    environment:
+      name: school-signing
     steps:
       - name: Checkout CORNHILL
         uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Verify approved production authority before building
+        working-directory: native/cornhill-shell
+        env:
+          CORNHILL_ANDROID_PRODUCTION_ORIGIN: ${{ vars.CORNHILL_ANDROID_PRODUCTION_ORIGIN }}
+        run: node scripts/prepare-production-profile.mjs
 
       - name: Install Java
         uses: actions/setup-java@v4
@@ -186,7 +199,7 @@ jobs:
       - name: Install Rust Android target
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi
 
       - name: Install Tauri CLI
         run: cargo install tauri-cli --version "^2" --locked
@@ -221,15 +234,27 @@ jobs:
         working-directory: native/cornhill-shell
         run: python scripts/configure-android-signing.py
 
-      - name: Build signed ARM64 APK
+      - name: Build signed Universal ARM APK
         working-directory: native/cornhill-shell
-        run: cargo tauri android build --apk --target aarch64 --ci
+        run: cargo tauri android build --apk --target aarch64 --target armv7 --ci
+
+      - name: Verify the APK identity, publisher and checksum
+        working-directory: native/cornhill-shell
+        env:
+          CORNHILL_ANDROID_PUBLISHER_SHA256: ${{ vars.CORNHILL_ANDROID_PUBLISHER_SHA256 }}
+        run: |
+          shopt -s globstar nullglob
+          apks=(src-tauri/gen/android/app/build/outputs/apk/**/*.apk)
+          test "${#apks[@]}" -eq 1
+          bash scripts/verify-production-apk.sh "${apks[0]}" > src-tauri/gen/android/app/build/outputs/apk/SHA256SUMS.txt
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: CORNHILL-Android-APK
-          path: native/cornhill-shell/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: |
+            native/cornhill-shell/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+            native/cornhill-shell/src-tauri/gen/android/app/build/outputs/apk/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
 
