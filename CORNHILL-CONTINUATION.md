@@ -82,3 +82,11 @@ For the next update apply milestone, supply an administrator-controlled write fr
 - The MAIN release build packages write-freeze, lifecycle, journal, offline-package and GitHub-Releases compatibility modules in the update runtime.
 - The native Android workflow now has an isolated ARM64/ARM32 private review job with no production keystore or authority credentials.
 - The Android review job remains a synthetic `.validation` build and cannot produce or sign a production APK until authority and signing gates are approved.
+
+## Milestone 7 • Formal local-release readiness evidence
+
+- The local HTTPS runtime now passes explicit full-school evidence into the readiness endpoint.
+- A running local runtime proves `frontendIntegrated` and `hostedDependenciesRemoved` because the complete local assets and school route composition are served without hosted frontend dependencies.
+- `schoolApiParity`, `offlineSyncAccepted` and `multiDeviceAccepted` remain false until their separate acceptance evidence exists.
+- The readiness endpoint cannot become globally ready from truthy or partial evidence; every gate requires an explicit boolean proof.
+- Targeted readiness and navigation tests pass. Remote/Android operation remains outside the initial local Windows release gate.

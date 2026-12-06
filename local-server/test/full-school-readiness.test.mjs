@@ -45,3 +45,20 @@ test("partial or truthy non-boolean evidence cannot enable the full school app",
   assert.ok(result.blockers.some(item => item.code === "school_api_parity_incomplete"));
   assert.ok(result.blockers.some(item => item.code === "multi_device_acceptance_pending"));
 });
+
+test("local runtime can prove frontend and local dependency removal without clearing acceptance gates", () => {
+  const evidence = {
+    frontendIntegrated: true,
+    hostedDependenciesRemoved: true,
+    schoolApiParity: false,
+    offlineSyncAccepted: false,
+    multiDeviceAccepted: false
+  };
+  const result = getFullSchoolReadiness(evidence);
+  assert.equal(result.enabled, false);
+  assert.equal(result.status, "blocked");
+  assert.deepEqual(
+    result.blockers.map(item => item.code).sort(),
+    ["multi_device_acceptance_pending", "offline_sync_not_accepted", "school_api_parity_incomplete"].sort()
+  );
+});
