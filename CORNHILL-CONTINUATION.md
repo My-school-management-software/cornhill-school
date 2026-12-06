@@ -150,6 +150,16 @@ For the next update apply milestone, supply an administrator-controlled write fr
 - Android review source and workflow integration is complete for the synthetic ARM64/ARM32 build; artifact construction awaits authorized branch push and Actions execution.
 - Windows source/package integration is complete; the unchanged 0.1.20 installer remains private and unsigned.
 
+## Seven-task release-preparation handoff
+
+1. **Android APK:** The ARM64/ARM32 private review workflow is complete locally. A branch push and GitHub Actions run are required by authorization. APK identity, native libraries, signature and checksum cannot be verified until runner artifacts exist.
+2. **Permanent HTTPS:** Synthetic relay and authority implementation is complete and fail-closed. Production HTTPS requires approved DNS, public TLS certificates, a free hosting/relay environment, issuer public key, writer-fencing and administrator configuration.
+3. **Physical testing:** The single-device procedure covers one Windows computer, one Android phone, two networks and a printer. Physical execution remains supervised Phase C.
+4. **Signing:** Windows signing requires a CA-issued Authenticode OV certificate and protected GitHub Environment. Android signing requires a long-lived upload keystore and protected publisher fingerprint. No free option removes code-signing identity review.
+5. **Installer website:** Static fallback download controls remain disabled. Fail-closed catalogue activation now requires approval identity, publisher fingerprint and package SHA-256.
+6. **Database migration:** 143 migrations passed in disposable PostgreSQL. Real backup comparison, source/target reconciliation and transfer require administrator approval.
+7. **Operational release:** A private 0.1.20 Windows candidate and private migration/recovery tooling exist. Publication and installation remain blocked until signing and physical acceptance.
+
 ## Milestone 13 • Consolidated 0.1.20 review candidate
 
 - A final 0.1.20 unsigned Windows review installer will be built once after migration 143, native queue integration and final evidence matrix changes are complete.
