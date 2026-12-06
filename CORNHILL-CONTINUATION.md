@@ -90,3 +90,13 @@ For the next update apply milestone, supply an administrator-controlled write fr
 - `schoolApiParity`, `offlineSyncAccepted` and `multiDeviceAccepted` remain false until their separate acceptance evidence exists.
 - The readiness endpoint cannot become globally ready from truthy or partial evidence; every gate requires an explicit boolean proof.
 - Targeted readiness and navigation tests pass. Remote/Android operation remains outside the initial local Windows release gate.
+
+## Milestone 8 • Remaining formal-blocker source integration
+
+- Added `src/school-acceptance-matrix.mjs`, a 13-area essential-workflow inventory covering admissions, learner records, finance, academics, staff, guardians, settings and recovery. It reports source integration separately from supervised operational acceptance and never claims ready.
+- Added `src/production-sync-queue.mjs`, a SQLite WAL-backed application queue with exactly-one-operation identity, restart-safe counts, duplicate rejection and confirmed/conflict/review states.
+- Synthetic tests verify 32 concurrent clients enqueue 32 unique operations and the queue retains duplicate identity across the restart boundary.
+- Existing V142 relay tests verify offline restart, lost replies, revocation and exactly-once confirmation.
+- `school_api_parity_incomplete` remains open until complete synthetic or supervised UI-to-database workflow acceptance.
+- `offline_sync_not_accepted` remains open until the full application authority, restart, reconnection and physical-device sequence is accepted.
+- `multi_device_acceptance_pending` remains open until more than 32 independent real/synthetic clients are accepted together with device revocation and guardian/class isolation.
