@@ -312,7 +312,7 @@ jobs:
           CORNHILL_VALIDATION_RELAY_ORIGIN: "https://chs-relay.info-cornhillnurandprisch2026.workers.dev"
         run: |
           node scripts/prepare-validation-profile.mjs "$CORNHILL_VALIDATION_AUTHORITY"
-          cargo tauri android init --ci
+          cargo tauri android init --ci --config src-tauri/tauri.validation.conf.json
           node scripts/stage-validation-keystore.mjs
       - name: Build unsigned-review Universal ARM APK
         working-directory: native/cornhill-shell
