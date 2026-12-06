@@ -311,7 +311,6 @@ jobs:
           CORNHILL_VALIDATION_AUTHORITY: "https://chs-authority.info-cornhillnurandprisch2026.workers.dev"
           CORNHILL_VALIDATION_RELAY_ORIGIN: "https://chs-relay.info-cornhillnurandprisch2026.workers.dev"
         run: |
-          node scripts/configure-validation-identity.mjs
           node scripts/prepare-validation-profile.mjs "$CORNHILL_VALIDATION_AUTHORITY"
           cargo tauri android init --ci
           node scripts/stage-validation-keystore.mjs

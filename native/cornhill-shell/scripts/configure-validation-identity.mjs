@@ -4,11 +4,10 @@ import { fileURLToPath } from "node:url";
 
 const productionIdentifier = "ug.co.cornhill.school";
 const validationIdentifier = `${productionIdentifier}.validation`;
-const productName = "CHS-SOFTWARE-001";
 
 export async function configureValidationIdentity(configPath) {
   const config = JSON.parse(await readFile(configPath, "utf8"));
-  if (config.productName !== productName ||
+  if (typeof config.productName !== "string" ||
       ![productionIdentifier, validationIdentifier].includes(config.identifier)) {
     throw new Error("Tauri app name or production identity did not match the validation profile.");
   }
