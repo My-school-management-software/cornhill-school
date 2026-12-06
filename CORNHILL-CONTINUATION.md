@@ -143,6 +143,13 @@ For the next update apply milestone, supply an administrator-controlled write fr
 - Migration 143 is additive and reconciles P.4-P.7 UNEB bands to the approved report-card reference without rewriting migration 095 or historical report-card snapshots.
 - The final 11-item automated acceptance matrix is `local-server/docs/FINAL_AUTOMATED_ACCEPTANCE_MATRIX.md`.
 
+## Milestone 15 • Disposable migration 143 and final source evidence
+
+- Migration 143 executed in a disposable PostgreSQL 17 transfer rehearsal; the rehearsal reported 143 migrations passed.
+- The UNEB additive migration reconciles D1 through F9 boundaries and the P.4-P.7 subject/grade bands while preserving historical report-card snapshots.
+- Android review source and workflow integration is complete for the synthetic ARM64/ARM32 build; artifact construction awaits authorized branch push and Actions execution.
+- Windows source/package integration is complete; the unchanged 0.1.20 installer remains private and unsigned.
+
 ## Milestone 13 • Consolidated 0.1.20 review candidate
 
 - A final 0.1.20 unsigned Windows review installer will be built once after migration 143, native queue integration and final evidence matrix changes are complete.
