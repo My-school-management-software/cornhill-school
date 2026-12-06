@@ -317,28 +317,18 @@ jobs:
           node scripts/stage-validation-keystore.mjs
       - name: Build unsigned-review Universal ARM APK
         working-directory: native/cornhill-shell
-        run: cargo tauri android build --debug --apk --target aarch64 --target armv7 --config src-tauri/tauri.validation.conf.json --features phase-ab-validation --ci
-      - name: Verify APK identity and both native libraries
-        shell: bash
+        env:
+          CORNHILL_SYNTHETIC_AUTHORITY: "REVIEWED_SYNTHETIC_ONLY"
         run: |
           set -euo pipefail
-          apk_dir="native/cornhill-shell/src-tauri/gen/android/app/build/outputs/apk"
-          mapfile -t apks < <(find "$apk_dir" -type f -name '*.apk' -print)
-          test "${#apks[@]}" -eq 1
-          apk="${apks[0]}"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
-          badging="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk")"
-          grep -F "package: name='ug.co.cornhill.school.validation'" <<< "$badging"
-          grep -F "sdkVersion:'24'" <<< "$badging"
-          unzip -Z1 "$apk" | grep '^lib/arm64-v8a/' >/dev/null
-          unzip -Z1 "$apk" | grep '^lib/armeabi-v7a/' >/dev/null
-          sha256sum "$apk" > "$apk_dir/CORNHILL-Android-REVIEW-SHA256.txt"
+          out="$RUNNER_TEMP/chs-phase-b-android"
+          rm -rf "$out"
+          bash scripts/build-android-installation-apks.sh "$out"
       - name: Upload private synthetic review APK
         uses: actions/upload-artifact@v4
         with:
           name: CORNHILL-Android-ARM-PRIVATE-REVIEW
           path: |
-            native/cornhill-shell/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
-            native/cornhill-shell/src-tauri/gen/android/app/build/outputs/apk/CORNHILL-Android-REVIEW-SHA256.txt
+            ${{ runner.temp }}/chs-phase-b-android
           if-no-files-found: error
           retention-days: 7
