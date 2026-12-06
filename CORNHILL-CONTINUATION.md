@@ -115,3 +115,15 @@ For the next update apply milestone, supply an administrator-controlled write fr
 - Its SHA-256 is `742dd0edb7e7aa9cb40f5f94e200527e7add2036d8167695535bdd19928fd72a`; it is not signed and must not be published or installed as production.
 - No Android review APK was built locally or claimed. Remote build execution requires authorized branch push/workflow approval.
 - The formal blockers remain open separately for Windows and Android until their applicable UI, authority, offline and physical-device evidence is approved.
+
+## Milestone 10 • Actual Windows/Android queue and authority integration
+
+- The Windows validation host now creates the SQLite production queue repository, passes it to `createValidationClient`, and closes it with the native host.
+- Windows queued marks are inserted into the SQLite queue by batch identity and digest, confirmed only after the authoritative journal response, and moved to conflict/review for server conflict or timeout.
+- The existing Windows DPAPI vault still retains the exact queued mark payload and survives application restart.
+- Android retains its AndroidKeyStore-encrypted queue, P-256 device key, registration state and relay signer in trusted Kotlin contracts. The WebView receives only operation responses and never receives private keys.
+- The Android review workflow stages the synthetic authority and relay profile, then stages the native Keystore and device bridge before building ARM64/ARM32.
+- Targeted tests confirm the Windows host/queue wiring, Android workflow authority/relay wiring, duplicate queue identity and 32 concurrent synthetic clients.
+- `school_api_parity_incomplete` remains source-level blocker work only where supervised UI/database acceptance is absent; the core route composition is already present.
+- `offline_sync_not_accepted` is not cleared by component tests; physical restart/reconnect/journal acceptance is still required.
+- `multi_device_acceptance_pending` is not cleared by synthetic concurrency; independent real networks and 32 or more devices remain required.
