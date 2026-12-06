@@ -19,3 +19,29 @@ export function getFullSchoolReadiness(evidence = {}) {
     checkedAt: new Date().toISOString()
   });
 }
+
+export function getPlatformReadiness({windows=false,android=false,reviewEvidence={}}={}){
+  const windowsBlockers=windows?[
+    ...getFullSchoolReadiness({
+      frontendIntegrated:reviewEvidence.windowsFrontend===true,
+      schoolApiParity:reviewEvidence.windowsApiParity===true,
+      hostedDependenciesRemoved:reviewEvidence.windowsHosted===true,
+      offlineSyncAccepted:reviewEvidence.windowsOffline===true,
+      multiDeviceAccepted:reviewEvidence.windowsMultiDevice===true
+    }).blockers.map(blocker=>({...blocker,platform:"windows"}))
+  ]:[{code:"platform_not_available",platform:"windows",area:"platform",message:"Windows review evidence was not supplied."}];
+  const androidBlockers=android?[
+    ...getFullSchoolReadiness({
+      frontendIntegrated:reviewEvidence.androidFrontend===true,
+      schoolApiParity:reviewEvidence.androidApiParity===true,
+      hostedDependenciesRemoved:reviewEvidence.androidHosted===true,
+      offlineSyncAccepted:reviewEvidence.androidOffline===true,
+      multiDeviceAccepted:reviewEvidence.androidMultiDevice===true
+    }).blockers.map(blocker=>({...blocker,platform:"android"}))
+  ]:[{code:"platform_not_available",platform:"android",area:"platform",message:"Android review evidence was not supplied."}];
+  return Object.freeze({
+    overallReady:windowsBlockers.length===0&&androidBlockers.length===0,
+    windows:Object.freeze({ready:windowsBlockers.length===0,blockers:Object.freeze(windowsBlockers)}),
+    android:Object.freeze({ready:androidBlockers.length===0,blockers:Object.freeze(androidBlockers)})
+  });
+}

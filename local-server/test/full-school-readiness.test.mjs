@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getFullSchoolReadiness } from "../src/full-school-readiness.mjs";
+import { getFullSchoolReadiness, getPlatformReadiness } from "../src/full-school-readiness.mjs";
 
 test("full school remains disabled while integration blockers exist", () => {
   const result = getFullSchoolReadiness();
@@ -61,4 +61,17 @@ test("local runtime can prove frontend and local dependency removal without clea
     result.blockers.map(item => item.code).sort(),
     ["multi_device_acceptance_pending", "offline_sync_not_accepted", "school_api_parity_incomplete"].sort()
   );
+});
+
+test("Windows and Android readiness are reported separately and remain fail closed",()=>{
+  const result=getPlatformReadiness({
+    windows:true,android:true,
+    reviewEvidence:{windowsFrontend:true,windowsHosted:true,androidFrontend:true,androidHosted:true}
+  });
+  assert.equal(result.overallReady,false);
+  assert.equal(result.windows.ready,false);
+  assert.equal(result.android.ready,false);
+  assert.ok(result.windows.blockers.every(item=>item.platform==="windows"));
+  assert.ok(result.android.blockers.every(item=>item.platform==="android"));
+  assert.equal(result.android.blockers.some(item=>item.code==="offline_sync_not_accepted"),true);
 });

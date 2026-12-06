@@ -23,4 +23,8 @@ test("GitHub Actions builds private Universal ARM validation APK without product
   assert.match(workflow,/ug\.co\.cornhill\.school\.validation/);
   assert.match(workflow,/retention-days: 7/);
   assert.doesNotMatch(review,/ANDROID_KEYSTORE_BASE64|WINDOWS_CERTIFICATE/);
+  assert.match(review,/prepare-validation-profile\.mjs/);
+  assert.match(review,/stage-validation-keystore\.mjs/);
+  assert.match(review,/tauri\.validation\.conf\.json/);
+  assert.match(review,/phase-ab-validation/);
 });

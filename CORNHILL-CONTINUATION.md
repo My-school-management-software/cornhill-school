@@ -100,3 +100,8 @@ For the next update apply milestone, supply an administrator-controlled write fr
 - `school_api_parity_incomplete` remains open until complete synthetic or supervised UI-to-database workflow acceptance.
 - `offline_sync_not_accepted` remains open until the full application authority, restart, reconnection and physical-device sequence is accepted.
 - `multi_device_acceptance_pending` remains open until more than 32 independent real/synthetic clients are accepted together with device revocation and guardian/class isolation.
+
+## Consolidated candidate 0.1.19
+
+- The next private unsigned review candidate includes the school acceptance matrix and SQLite production queue modules.
+- The 0.1.19 package remains review-only until formal API-parity, offline and multi-device acceptance evidence is complete and the adult administrator approves production signing.
