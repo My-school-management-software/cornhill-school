@@ -58,7 +58,7 @@ try {
   const backend=join(extracted,"resources/reviewed-backend");
   const ledger=JSON.parse(await readFile(join(backend,"release-manifest.json"),"utf8"));
   assert.equal(ledger.version,pkg.version);
-  assert.equal(ledger.expectedMigrations,142);
+  assert.equal(ledger.expectedMigrations,143);
   assert.equal(ledger.applyMigrations,false);
   for(const item of ledger.files){
     assert.ok(files.includes("resources/reviewed-backend/"+item.file));

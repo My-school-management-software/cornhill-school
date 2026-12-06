@@ -32,7 +32,7 @@ for (const name of ["package.json", "package-lock.json", "desktop/validation-ori
   "desktop/connection-policy.cjs", "desktop/certificate-policy.cjs", "desktop/certs/cornhill-main-root.pem",
   "scripts/start-local-auth.mjs", "scripts/synthetic-relay-token.mjs", "scripts/check-main-post-shutdown.mjs",
   "windows/Local-DatabaseBackup.psm1"]) entries.push(name);
-assert.equal(entries.filter(name => /^migrations\/[0-9]/.test(name)).length, 142);
+assert.equal(entries.filter(name => /^migrations\/[0-9]/.test(name)).length, 143);
 await mkdir(out, { recursive: true });
 await mkdir(payload);
 const files = [];
@@ -47,6 +47,6 @@ for (const name of entries.sort()) {
   files.push({ file: name, sha256: createHash("sha256").update(bytes).digest("hex") });
 }
 const manifest = { channel: "private-main-review", version: app.version, electron: dependencies.build.electronVersion,
-  expectedMigrations: 142, applyMigrations: false, files };
+  expectedMigrations: 143, applyMigrations: false, files };
 await writeFile(join(payload, "release-manifest.json"), JSON.stringify(manifest, null, 2) + "\n", { flag: "wx" });
 console.log("MAIN review backend staged. Files: " + files.length);

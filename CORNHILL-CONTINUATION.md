@@ -134,3 +134,11 @@ For the next update apply milestone, supply an administrator-controlled write fr
 - The isolated Phase-A rehearsal passed application authority/device/relay/sync/recovery checks: 32 session-isolated clients, 32 cross-class denials, revocation, lost commit reconciliation, exactly-once V35 journal, guardian isolation and synthetic PostgreSQL/SQLite restoration.
 - The initial Phase-A runner failure was caused by an isolated scratch-directory naming assertion. The runner now uses `synthetic-<32-hex>` owner-only scratch directories and the rerun passed.
 - Synthetic 32, 50 and 100 concurrent queue-client tests are being used to separate synthetic load acceptance from physical device acceptance.
+
+## Milestone 12 • Remaining conflict, finance and grading verification
+
+- Stale-mark preview, duplicate operation, changed baseline and unauthorized mark conflicts pass.
+- Finance idempotency, immutable receipt recovery, reprint/reversal separation and replay-safe SQL pass.
+- All UNEB bands, Nursery/P.1-P.3 A-E bands, report-card positions, aggregates and divisions have explicit tests.
+- Migration 143 is additive and reconciles P.4-P.7 UNEB bands to the approved report-card reference without rewriting migration 095 or historical report-card snapshots.
+- The final 11-item automated acceptance matrix is `local-server/docs/FINAL_AUTOMATED_ACCEPTANCE_MATRIX.md`.
