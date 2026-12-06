@@ -1,6 +1,6 @@
 {
   "name": "cornhill-desktop",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "private": true,
   "main": "main.cjs",
   "description": "CORNHILL Windows school management application"

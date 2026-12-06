@@ -14,7 +14,9 @@ module.exports = {
     from: join(__dirname, '..', 'release', 'main-' + version + '-review', 'reviewed-backend'),
     to: 'reviewed-backend'
   }, { from: join(__dirname, '..', 'src'), to: 'update-runtime',
-    filter: ['software-update.mjs','windows-validation-package.mjs','production-update-install.mjs'] }],
+    filter: ['software-update.mjs','windows-validation-package.mjs','production-update-install.mjs',
+      'update-recovery-journal.mjs','production-write-freeze.mjs','production-update-lifecycle.mjs',
+      'offline-update-package.mjs','github-release-package.mjs'] }],
   publish: null,
   npmRebuild: false,
   win: { ...build.win, signAndEditExecutable: false }

@@ -263,6 +263,59 @@ function startDesktop(mode, validation) {
     finally { updateBusy = false; }
   }
 
+  async function importOfflineValidationUpdate() {
+    if (!validation?.updates || !windowRef) return;
+    const selected = await dialog.showOpenDialog(windowRef, {
+      title: 'Import approved CORNHILL offline update',
+      properties: ['openFile', 'multiSelections'],
+      filters: [
+        { name: 'CORNHILL update package', extensions: ['exe', 'manifest', 'json'] }
+      ]
+    });
+    if (selected.canceled || selected.filePaths.length !== 2) return;
+    const packagePath = selected.filePaths.find(file => !/manifest\.json$/i.test(file) && /\.exe$/i.test(file));
+    const manifestPath = selected.filePaths.find(file => /manifest\.json$/i.test(file));
+    if (!packagePath || !manifestPath) {
+      await dialog.showMessageBox(windowRef, {
+        type: 'error', title: 'Offline update rejected',
+        message: 'Select both the signed package and its manifest.json file.',
+        buttons: ['Close']
+      });
+      return;
+    }
+    try {
+      const runtime = app.isPackaged ? path.join(process.resourcesPath,'update-runtime') :
+        path.join(__dirname,'..','src');
+      const updater = await import(pathToFileURL(path.join(runtime,'software-update.mjs')).href);
+      const packager = await import(pathToFileURL(path.join(runtime,'offline-update-package.mjs')).href);
+      const windows = await import(pathToFileURL(path.join(runtime,'windows-validation-package.mjs')).href);
+      const updates = currentUpdatePolicy();
+      const result = await packager.stageOfflineUpdatePackage({
+        packagePath, manifestPath,
+        destination: path.join(app.getPath('userData'),'offline-updates'),
+        currentVersion: app.getVersion(),
+        keyring: updates.keyring,
+        verifyManifest: (manifest,keyring,version) =>
+          updater.verifyUpdateManifest(manifest,keyring,version,{production:false}),
+        verifyPublisher: windows.verifyWindowsPublisher
+      });
+      await dialog.showMessageBox(windowRef, {
+        type: 'info', title: 'Offline update verified',
+        message: 'CORNHILL '+result.version+' is staged.',
+        detail: 'The package, approved manifest and publisher identity passed verification. No installer was launched.',
+        buttons: ['Close']
+      });
+    } catch (error) {
+      diagnostic('offline-update-import-rejected', error);
+      await dialog.showMessageBox(windowRef, {
+        type: 'error', title: 'Offline update rejected',
+        message: 'The removable-media package did not pass the approved security checks.',
+        detail: 'The running application has not changed.',
+        buttons: ['Close']
+      });
+    }
+  }
+
   async function checkProductionUpdate(manual = false) {
     if (updateBusy || smokeMode || !app.isPackaged) return;
     updateBusy = true;
@@ -290,13 +343,39 @@ function startDesktop(mode, validation) {
       Menu.setApplicationMenu(Menu.buildFromTemplate([
         { label: 'CORNHILL', submenu: [
           ...(validation?.updates ? [{label:'Check and stage validation update',click:()=>void runValidationUpdateAction()},
-            {label:'Reverify staged validation update',click:()=>void runValidationUpdateAction(true)}] : []),
+            {label:'Reverify staged validation update',click:()=>void runValidationUpdateAction(true)},
+            {label:'Import Offline Update',click:()=>void importOfflineValidationUpdate()}] : []),
           ...(!validation && mode==='main' && app.isPackaged ?
             [{label:'Check for CORNHILL updates',click:()=>void checkProductionUpdate(true)}] : []),
           { label: 'Quit ' + name, accelerator: 'Alt+F4', click: () => app.quit() }] }
       ]));
       await ensureService();
       await createWindow({ smoke });
+      if (!smoke && app.isPackaged && mode === 'main') {
+        try {
+          const runtime = path.join(process.resourcesPath,'update-runtime','update-recovery-journal.mjs');
+          const {createUpdateRecoveryJournal}=await import(pathToFileURL(runtime).href);
+          const journal=createUpdateRecoveryJournal(path.join(app.getPath('userData'),'update-recovery'));
+          const pending=await journal.read();
+          if (pending) {
+            diagnostic('update-recovery-journal-observed',null,{phase:pending.phase,version:pending.version,previousVersion:pending.previousVersion});
+            await dialog.showMessageBox(windowRef,{
+              type:'warning',title:'CORNHILL update recovery review required',
+              message:'A previous update was interrupted before final verification.',
+              detail:'Running version and database health must be reviewed. No automatic application or database rollback is allowed without the approved recovery procedure.',
+              buttons:['Continue']
+            });
+          }
+        } catch (error) {
+          diagnostic('update-recovery-journal-check-failed',error);
+          await dialog.showMessageBox(windowRef,{
+            type:'error',title:'CORNHILL recovery journal could not be verified',
+            message:'Automatic update recovery is unavailable until the journal is reviewed.',
+            detail:'The application will not launch a staged installer.',
+            buttons:['Close']
+          });
+        }
+      }
       if (!smoke && !validation && mode==='main') void checkProductionUpdate();
       if (smoke) {
         if (validation) {

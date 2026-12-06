@@ -74,3 +74,11 @@ For the next update apply milestone, supply an administrator-controlled write fr
 - `local-server/src/github-release-package.mjs` provides exact HTTPS GitHub Releases URL and redirect policy without adding upload or deployment capability.
 - Focused tests pass for unsafe queue rejection, lifecycle freeze release, offline removable-media staging and GitHub Releases URL/redirect security.
 - 32 concurrent SQLite device allocation and 13 concurrent relay/native-client tests pass. Production Android/Windows signing and live physical acceptance remain externally gated.
+
+## Milestone 6 • Application integration surfaces
+
+- The Windows Electron shell now exposes a validation-only `Import Offline Update` action that requires both the package and `manifest.json`, stages only verified content, and never launches the installer.
+- Production startup inspects the owner-only update recovery journal and reports an interrupted prepared update for administrator review.
+- The MAIN release build packages write-freeze, lifecycle, journal, offline-package and GitHub-Releases compatibility modules in the update runtime.
+- The native Android workflow now has an isolated ARM64/ARM32 private review job with no production keystore or authority credentials.
+- The Android review job remains a synthetic `.validation` build and cannot produce or sign a production APK until authority and signing gates are approved.
