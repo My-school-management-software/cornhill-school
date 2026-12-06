@@ -1,7 +1,7 @@
 // Operating-system adapters supply verified evidence. No live installer is
 // started by the update checker, and this coordinator never restores a database.
 export async function installReviewedProductionUpdate({expected,approve,verifyStaged,queueStatus,
-  prepareRecovery,install,verifyHealth,restore,reverifyRollback,record}) {
+  prepareRecovery,install,verifyHealth,restore,reverifyRollback,record,recoveryJournal}) {
   if(!expected||!/^[a-f0-9]{64}$/.test(expected.sha256??"")||
       typeof expected.version!=="string"||!/^\d+\.\d+\.\d+$/.test(expected.version)) throw Error("UPDATE_IDENTITY_REQUIRED");
   if(await approve(expected)!==true)throw Error("UPDATE_APPROVAL_REQUIRED");
@@ -18,6 +18,12 @@ export async function installReviewedProductionUpdate({expected,approve,verifySt
   if(staged?.verified!==true||staged.sha256!==expected.sha256||staged.version!==expected.version)
     throw Error("UPDATE_STAGE_CHANGED");
   await record({phase:"prepared",previousVersion:prior.version,version:staged.version,sha256:staged.sha256});
+  if(recoveryJournal){
+    await recoveryJournal.prepare({previousVersion:prior.version,version:staged.version,sha256:staged.sha256});
+    const persisted=await recoveryJournal.read();
+    if(persisted?.phase!=="prepared"||persisted.previousVersion!==prior.version||
+       persisted.version!==staged.version||persisted.sha256!==staged.sha256)throw Error("UPDATE_RECOVERY_JOURNAL_FAILED");
+  }
   await ensureEmpty();
   const immediate=await verifyStaged();
   if(immediate?.verified!==true||immediate.sha256!==staged.sha256||immediate.version!==staged.version||
@@ -27,12 +33,14 @@ export async function installReviewedProductionUpdate({expected,approve,verifySt
   try {
     if(await install(immediate)!==true||await verifyHealth(staged.version)!==true)throw Error("UPDATE_HEALTH_FAILED");
     await record({phase:"installed",version:staged.version});
+    await recoveryJournal?.clear();
     return {state:"INSTALLED",version:staged.version};
   } catch {
     try{
       if(await reverifyRollback(prior)!==true||await restore(prior)!==true||
           await verifyHealth(prior.version)!==true)throw Error("UPDATE_ROLLBACK_FAILED");
       await record({phase:"rolled-back",version:prior.version});
+      await recoveryJournal?.clear();
       return {state:"ROLLED_BACK",version:prior.version};
     }catch{
       await record({phase:"recovery-required",version:prior.version});

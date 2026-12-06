@@ -49,3 +49,11 @@ node scripts/check-main-install-health.mjs
 To rehearse the encrypted synthetic restore again only when changing its code, run `node scripts/run-native-pilot-regression.mjs restore` from `local-server`. To verify a new signed installer, run `node scripts/review-main-windows-installer.mjs "<setup.exe>" "<7z.exe>" "<new review JSON>" "<approved publisher SHA-256>"`. Generate a new candidate in a fresh reviewed output folder to preserve the versioned evidence already collected. Use the detailed handoff for signing and release acceptance.
 
 For the next update apply milestone, supply an administrator-controlled write freeze covering all staff devices, integrate its queue counts into `installReviewedProductionUpdate`, and use an owner-only durable journal before invoking Windows Setup. The main app currently wires automatic checking and verified staging. The apply coordinator is tested with isolated adapters and requires this production wiring.
+
+## Milestone 3 • Durable update recovery journal
+
+- `local-server/src/update-recovery-journal.mjs` now provides an isolated content-addressed owner-only recovery journal with atomic temporary-file creation, sync-before-rename, strict version/digest validation and bounded reads.
+- `local-server/src/production-update-install.mjs` accepts an optional `recoveryJournal`, writes the prepared phase before installer invocation, verifies the persisted version/digest, and clears the journal only after installation health success or verified rollback.
+- The recovery-required state remains durable by design: no journal is cleared when rollback cannot be verified.
+- A synthetic journal test passes, including interruption persistence and cleanup after success.
+- This is an application-level recovery primitive, not a claim of live Windows Setup rollback or real-school write-freeze acceptance.

@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import test from "node:test";
 import { inspectInterruptedProductionUpdate,installReviewedProductionUpdate } from "../src/production-update-install.mjs";
+import { createUpdateRecoveryJournal } from "../src/update-recovery-journal.mjs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { CHS_PRODUCTION_APP_ID, signValidationManifest, verifyUpdateManifest,
   stageProductionUpdate } from "../src/software-update.mjs";
 
@@ -57,6 +61,24 @@ test("restart inspection leaves an unidentified installation for recovery review
   assert.deepEqual(await inspectInterruptedProductionUpdate({journal,verifyHealth,
     inspectInstalled:async()=>({verified:true,version:"0.2.0"})}),
     {state:"RECOVERY_REQUIRED",version:"0.1.16"});
+});
+
+test("durable owner-only recovery journal survives interruption and clears only after success or rollback",async()=>{
+  const root=await mkdtemp(join(tmpdir(),"chs-update-journal-"));
+  try{
+    const journal=createUpdateRecoveryJournal(join(root,"owner","updates"));
+    assert.equal(await journal.read(),null);
+    await journal.prepare({previousVersion:"0.1.16",version:"0.1.17",sha256:"a".repeat(64)});
+    const prepared=await journal.read();
+    assert.equal(prepared.phase,"prepared");
+    assert.equal(prepared.previousVersion,"0.1.16");
+    assert.equal(prepared.version,"0.1.17");
+    assert.equal(prepared.sha256,"a".repeat(64));
+    assert.equal(await journal.clear(),true);
+    assert.equal(await journal.read(),null);
+  }finally{
+    await rm(root,{recursive:true,force:true});
+  }
 });
 
 test("production manifests require an independently approved publisher and reject revoked or validation keys",async()=>{
