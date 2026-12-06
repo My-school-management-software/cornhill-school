@@ -57,3 +57,20 @@ For the next update apply milestone, supply an administrator-controlled write fr
 - The recovery-required state remains durable by design: no journal is cleared when rollback cannot be verified.
 - A synthetic journal test passes, including interruption persistence and cleanup after success.
 - This is an application-level recovery primitive, not a claim of live Windows Setup rollback or real-school write-freeze acceptance.
+
+## Milestone 4 • Production write-freeze and queue adapter
+
+- `local-server/src/production-write-freeze.mjs` provides an owner-only update maintenance lock.
+- It requires explicit successful synchronization queue evidence: writes blocked, no pending writes, no in-flight writes and no review holds.
+- Queue or adapter failure releases the freeze and prevents update installation.
+- Synthetic tests cover successful freeze, unsafe queue rejection and automatic release.
+- Live staff-write adapters and a production queue endpoint remain separate authorized infrastructure work.
+
+## Milestone 5 • Controlled lifecycle and offline/release distribution
+
+- `local-server/src/production-write-freeze.mjs` is now the fail-closed write-freeze adapter.
+- `local-server/src/production-update-lifecycle.mjs` combines administrator approval, queue/write-freeze verification, staged update verification, recovery readiness and installer callbacks.
+- `local-server/src/offline-update-package.mjs` stages a USB, SD-card or external-drive installer only after size, SHA-256, manifest and publisher verification.
+- `local-server/src/github-release-package.mjs` provides exact HTTPS GitHub Releases URL and redirect policy without adding upload or deployment capability.
+- Focused tests pass for unsafe queue rejection, lifecycle freeze release, offline removable-media staging and GitHub Releases URL/redirect security.
+- 32 concurrent SQLite device allocation and 13 concurrent relay/native-client tests pass. Production Android/Windows signing and live physical acceptance remain externally gated.
