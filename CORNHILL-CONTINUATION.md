@@ -105,3 +105,13 @@ For the next update apply milestone, supply an administrator-controlled write fr
 
 - The next private unsigned review candidate includes the school acceptance matrix and SQLite production queue modules.
 - The 0.1.19 package remains review-only until formal API-parity, offline and multi-device acceptance evidence is complete and the adult administrator approves production signing.
+
+## Milestone 9 • Windows and Android platform separation
+
+- Windows and Android readiness are now reported independently with separate blocker lists.
+- The Android private review workflow stages the synthetic authority and relay profile, Android Keystore contracts and ARM64/ARM32 native targets.
+- The Android production profile remains gated behind an approved production HTTPS origin and production device/offline contract.
+- The Windows 0.1.19 unsigned x64 review installer has 434 verified payload files, 348 backend files and 142 migrations.
+- Its SHA-256 is `742dd0edb7e7aa9cb40f5f94e200527e7add2036d8167695535bdd19928fd72a`; it is not signed and must not be published or installed as production.
+- No Android review APK was built locally or claimed. Remote build execution requires authorized branch push/workflow approval.
+- The formal blockers remain open separately for Windows and Android until their applicable UI, authority, offline and physical-device evidence is approved.
