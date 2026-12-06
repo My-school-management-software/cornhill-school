@@ -142,3 +142,18 @@ For the next update apply milestone, supply an administrator-controlled write fr
 - All UNEB bands, Nursery/P.1-P.3 A-E bands, report-card positions, aggregates and divisions have explicit tests.
 - Migration 143 is additive and reconciles P.4-P.7 UNEB bands to the approved report-card reference without rewriting migration 095 or historical report-card snapshots.
 - The final 11-item automated acceptance matrix is `local-server/docs/FINAL_AUTOMATED_ACCEPTANCE_MATRIX.md`.
+
+## Milestone 13 • Consolidated 0.1.20 review candidate
+
+- A final 0.1.20 unsigned Windows review installer will be built once after migration 143, native queue integration and final evidence matrix changes are complete.
+- It will contain an 143-migration manifest and remain unsigned/private until authorized adult-administrator signing acceptance.
+
+## Milestone 14 • Final conflict, finance, grading and package evidence
+
+- Conflict stale-baseline and duplicate-operation tests pass.
+- Finance exactly-once, receipt recovery, reversal and reprint tests pass.
+- P.4-P.7 UNEB bands are reconciled by additive migration 143 to the approved report-card scale.
+- The 11-item matrix is in `local-server/docs/FINAL_AUTOMATED_ACCEPTANCE_MATRIX.md`.
+- The minimum physical procedure is in `local-server/docs/SINGLE_DEVICE_PHYSICAL_ACCEPTANCE.md`.
+- The final Windows review candidate is 0.1.20, unsigned, private and not production-signed.
+- Android APK review execution remains blocked only by authorization to push and run the private CI job.
