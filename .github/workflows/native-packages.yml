@@ -300,7 +300,7 @@ jobs:
           if [ ! -x "$sdk" ]; then sdk="$(command -v sdkmanager)"; fi
           test -n "$sdk"
           yes | "$sdk" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
-          "$sdk" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-37" "build-tools;35.0.0" "ndk;27.2.12479018"
+          "$sdk" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-36" "build-tools;35.0.0" "ndk;27.2.12479018"
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - name: Install Rust targets
         uses: dtolnay/rust-toolchain@stable
@@ -319,7 +319,7 @@ jobs:
           restore-keys: |
             cornhill-android-${{ runner.os }}-
       - name: Install Tauri CLI
-        run: cargo install tauri-cli --version "=2.13.0" --locked
+        run: cargo install tauri-cli --version "=2.11.4" --locked
       - name: Generate native icons
         working-directory: native/cornhill-shell
         run: cargo tauri icon ../../assets/cornhill-school-pwa-512.svg --output src-tauri/icons
