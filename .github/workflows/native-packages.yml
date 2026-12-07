@@ -281,6 +281,13 @@ jobs:
     steps:
       - name: Checkout CORNHILL
         uses: actions/checkout@v4
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Verify isolated Android source and build configuration
+        run: |
+          node --test native/cornhill-shell/test/stage-validation-keystore.test.mjs native/cornhill-shell/test/validation-identity.test.mjs native/cornhill-shell/test/android-review-preflight.test.mjs
       - name: Install Java
         uses: actions/setup-java@v4
         with:
@@ -293,14 +300,26 @@ jobs:
           if [ ! -x "$sdk" ]; then sdk="$(command -v sdkmanager)"; fi
           test -n "$sdk"
           yes | "$sdk" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
-          "$sdk" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          "$sdk" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-37" "build-tools;35.0.0" "ndk;27.2.12479018"
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - name: Install Rust targets
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
+      - name: Cache Rust and Gradle build dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            native/cornhill-shell/src-tauri/target
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: cornhill-android-${{ runner.os }}-${{ hashFiles('native/cornhill-shell/src-tauri/Cargo.toml', 'native/cornhill-shell/src-tauri/Cargo.lock') }}
+          restore-keys: |
+            cornhill-android-${{ runner.os }}-
       - name: Install Tauri CLI
-        run: cargo install tauri-cli --version "^2" --locked
+        run: cargo install tauri-cli --version "=2.13.0" --locked
       - name: Generate native icons
         working-directory: native/cornhill-shell
         run: cargo tauri icon ../../assets/cornhill-school-pwa-512.svg --output src-tauri/icons
@@ -312,6 +331,8 @@ jobs:
           CORNHILL_VALIDATION_RELAY_ORIGIN: "https://chs-relay.info-cornhillnurandprisch2026.workers.dev"
         run: |
           node scripts/prepare-validation-profile.mjs "$CORNHILL_VALIDATION_AUTHORITY"
+          # Runner-only base identity change, never committed to production config.
+          node scripts/configure-validation-identity.mjs
           cargo tauri android init --ci --config src-tauri/tauri.validation.conf.json
           node scripts/stage-validation-keystore.mjs
       - name: Build unsigned-review Universal ARM APK
@@ -323,6 +344,10 @@ jobs:
           out="$RUNNER_TEMP/chs-phase-b-android"
           rm -rf "$out"
           bash scripts/build-android-installation-apks.sh "$out"
+          for apk in "$out"/*.apk; do
+            badging="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk")"
+            grep -F "versionName='1.0.0'" <<< "$badging"
+          done
       - name: Upload private synthetic review APK
         uses: actions/upload-artifact@v4
         with:

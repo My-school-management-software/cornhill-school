@@ -1,8 +1,8 @@
 {
-  "name": "cornhill-native-shell",
+  "name": "chs-software-001-native-shell",
   "private": true,
   "version": "1.0.0",
-  "description": "Tauri shell for the CORNHILL shared web application",
+  "description": "Tauri shell for the CHS-SOFTWARE-001 shared web application",
   "scripts": {
     "tauri": "tauri"
   }

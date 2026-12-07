@@ -17,7 +17,20 @@ test("Android validation staging requires the generated validation application i
       identifier:"ug.co.cornhill.school.validation",app:{security:{capabilities:[]},windows:[{url:"https://chs-validation.example.test/app"}]}
     }));
     const gradle=join(src,"gen","android","app","build.gradle.kts");
-    await writeFile(gradle,"dependencies {\n}\n");
+    await writeFile(gradle,`android {
+    defaultConfig {
+        manifestPlaceholders["usesCleartextTraffic"] = "false"
+    }
+    buildTypes {
+        getByName("debug") {
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
+        }
+    }
+}
+dependencies {
+    implementation("androidx.webkit:webkit:1.14.0")
+}
+`);
     const activity=join(java,"MainActivity.kt");
     const opts={nativeRoot:root,contracts,approval:"REVIEWED_SYNTHETIC_ONLY"};
     await writeFile(activity,"package ug.co.cornhill.school\n");
@@ -28,7 +41,9 @@ test("Android validation staging requires the generated validation application i
     assert.equal(await stageAndroidKeystore(linked),6);
     assert.equal(await stageAndroidKeystore(linked),6);
     await assert.rejects(stageAndroidKeystore(opts),/origin changed/);
-    assert.match(await readFile(gradle,"utf8"),/androidx.webkit:webkit/);
+    const build=await readFile(gradle,"utf8");
+    assert.match(build,/androidx.webkit:webkit:1.14.0/);
+    assert.doesNotMatch(build,/usesCleartextTraffic"\] = "true"/);
     const host=await readFile(activity,"utf8");
     assert.equal(host.match(/override fun onWebViewCreate/g)?.length,1);
     assert.match(host,/chs-validation\.example\.test/);
