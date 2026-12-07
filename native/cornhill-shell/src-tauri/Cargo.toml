@@ -15,5 +15,11 @@ tauri-build = { version = "=2.6.3", features = [] }
 [dependencies]
 tauri = { version = "=2.11.5", features = [] }
 
+tauri-runtime = '=2.11.3'
+tauri-runtime-wry = { version = '=2.11.4', default-features = false }
+tauri-utils = '=2.9.3'
+tauri-macros = '=2.6.3'
+tauri-codegen = '=2.6.3'
+
 [features]
 phase-ab-validation = []
